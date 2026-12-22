@@ -1,6 +1,5 @@
 # Schrödinger-Auth — Active Cyber Deception Gateway
 
-[![CI](https://github.com/<SEU-USUARIO>/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/<SEU-USUARIO>/schrodinger-auth/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
@@ -91,9 +90,6 @@ flowchart TD
 
 ```text
 schrodinger-auth/
-├── .github/
-│   └── workflows/
-│       └── ci.yml           # Pipeline de CI (GitHub Actions + pytest)
 ├── app/
 │   ├── __init__.py
 │   ├── main.py              # App factory FastAPI e middleware forense do Universo Espelho
@@ -204,7 +200,7 @@ pytest -v
 
 ## Roadmap
 
-- [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam`, CI com GitHub Actions e suíte `pytest`.
+- [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam` e suíte `pytest`.
 - [ ] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
 - [ ] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
 - [ ] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
