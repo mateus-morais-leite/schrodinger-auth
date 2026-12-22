@@ -1,5 +1,10 @@
 # Schrödinger-Auth — Active Cyber Deception Gateway
 
+[![CI](https://github.com/<SEU-USUARIO>/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/<SEU-USUARIO>/schrodinger-auth/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
+
 > **Camada de Autenticação com Engano Ativo (Cyber Deception) para Blue Teams.**  
 > Em vez de alertar o invasor com `403 Forbidden` ou bloqueios abruptos de IP, o **Schrödinger-Auth** coloca a sessão atacante em superposição: emite um JWT criptograficamente válido marcado para o **Universo Espelho** (`universe: "mirror"`), confina o adversário em um painel administrativo sintético hiper-realista populado com *Canary Tokens* rastreáveis e coleta inteligência forense em tempo real.
 
@@ -7,12 +12,14 @@
 
 ## Sumário
 - [Conceito Central](#conceito-central)
-- [Fluxo Arquitetural](#fluxo-arquitetural)
+- [Arquitetura e Fluxo](#arquitetura-e-fluxo)
+- [Demo](#demo)
 - [Stack Tecnológica](#stack-tecnológica)
 - [Estrutura do Projeto](#estrutura-do-projeto)
 - [Instalação e Execução](#instalação-e-execução)
 - [Passo a Passo: Simulando um Ataque](#passo-a-passo-simulando-um-ataque)
 - [Executando os Testes Automatizados](#executando-os-testes-automatizados)
+- [Roadmap](#roadmap)
 - [Aviso de Uso Ético e Educacional](#aviso-de-uso-ético-e-educacional)
 
 ---
@@ -29,45 +36,42 @@ O **Schrödinger-Auth** adota a filosofia de **Active Cyber Deception**:
 
 ---
 
-## Fluxo Arquitetural
+## Arquitetura e Fluxo
 
-```text
-                       +-----------------------------+
-                       |   POST /login (Credenciais) |
-                       +--------------+--------------+
-                                      |
-                                      v
-                 +--------------------+--------------------+
-                 |        Motor de Detecção (detector.py)  |
-                 | - Falhas por IP >= MAX_FAILED_ATTEMPTS? |
-                 | - User-Agent ofensivo (sqlmap/hydra)?   |
-                 +---------+---------------------+---------+
-                           |                     |
-                     [NÃO / LIMPO]         [SIM / ANOMALIA]
-                           |                     |
-                           v                     v
-               +-----------+-----------+   +-----+-----------------------+
-               | Credenciais Válidas?  |   | Captura Silenciosa (302)    |
-               +----+-------------+----+   | JWT: universe = "mirror"    |
-                    |             |        |      session_id = <uuid>    |
-                  [SIM]         [NÃO]      +-------------+---------------+
-                    |             |                      |
-                    v             v                      v
-        +-----------+----+  +-----+--------+   +---------+---------------+
-        | Login Real 302 |  | 401 Invalid  |   | /dashboard (Honeypot)   |
-        | JWT: "real"    |  | +1 Falha IP  |   | - Dados Faker (seed)    |
-        +-------+--------+  +--------------+   | - Chaves API sintéticas |
-                |                              | - Iscas Canary Tokens   |
-                v                              +---------+---------------+
-        +-------+--------+                               |
-        | /dashboard     |                               v
-        | Dados Reais    |                     +---------+---------------+
-        +----------------+                     | /canary/{token_id}      |
-                                               | -> CANARY_TRIGGERED     |
-                                               | -> logs/forensics.jsonl |
-                                               | -> Console /blueteam    |
-                                               +-------------------------+
+```mermaid
+flowchart TD
+    REQ["Requisição HTTP (POST /login)"] --> DET["Motor de Detecção (detector.py)<br/>Sliding-Window por IP/Usuário & User-Agent"]
+
+    DET -->|"Tráfego Limpo"| CHECK{"Credenciais Válidas?<br/>(tempo constante)"}
+    DET -->|"Falhas >= Limite ou UA Ofensivo"| MIRROR_JWT["Emite JWT Mirror (302)<br/>universe: mirror + session_id"]
+
+    CHECK -->|"Não"| FAIL["HTTP 401 Invalid<br/>Incrementa falhas na janela"]
+    CHECK -->|"Sim"| REAL_JWT["Emite JWT Real (302)<br/>universe: real"]
+
+    REAL_JWT --> REAL_DASH["/dashboard (Universo Real)<br/>Dados operacionais legítimos"]
+
+    MIRROR_JWT --> MIRROR_DASH["/dashboard (Universo Espelho)<br/>Dados sintéticos Faker (seed = session_id)"]
+    MIRROR_DASH --> CANARY["Canary Tokens (/canary/{token_id})<br/>backup_clientes_2026.csv / credenciais_aws.txt"]
+
+    FAIL --> LOG["Logger Forense (forensics.py)<br/>logs/forensics.jsonl (UTC)"]
+    MIRROR_JWT --> LOG
+    MIRROR_DASH --> LOG
+    CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
+
+    LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas & alertas em tempo real"]
 ```
+
+---
+
+## Demo
+
+> *Espaço reservado para capturas de tela e GIFs demonstrativos da release `v0.1.0`.*
+
+| Fluxo | Prévia Visual |
+| :--- | :--- |
+| **1. Portal de Login (SSO)** | `<!-- ![Login SSO](docs/assets/demo-login.png) -->` *(Em breve)* |
+| **2. Painel Espelho (Honeypot Determinístico)** | `<!-- ![Mirror Dashboard](docs/assets/demo-mirror-dashboard.png) -->` *(Em breve)* |
+| **3. Alerta de Canary Token no `/blueteam`** | `<!-- ![Blue Team SOC Alert](docs/assets/demo-blueteam-alert.png) -->` *(Em breve)* |
 
 ---
 
@@ -87,6 +91,9 @@ O **Schrödinger-Auth** adota a filosofia de **Active Cyber Deception**:
 
 ```text
 schrodinger-auth/
+├── .github/
+│   └── workflows/
+│       └── ci.yml           # Pipeline de CI (GitHub Actions + pytest)
 ├── app/
 │   ├── __init__.py
 │   ├── main.py              # App factory FastAPI e middleware forense do Universo Espelho
@@ -108,8 +115,10 @@ schrodinger-auth/
 │   ├── test_auth_flow.py    # Testes de login legítimo, brute-force, UA suspeito e isolamento
 │   └── test_canary.py       # Testes de geração determinística e disparo de Canary Tokens
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
+├── CHANGELOG.md
 ├── .env.example
 ├── .gitignore
+├── pytest.ini
 ├── requirements.txt
 └── README.md
 ```
@@ -190,6 +199,16 @@ Em seguida, baixe uma das iscas no painel espelho (ou clique em `backup_clientes
 ```bash
 pytest -v
 ```
+
+---
+
+## Roadmap
+
+- [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam`, CI com GitHub Actions e suíte `pytest`.
+- [ ] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
+- [ ] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
+- [ ] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
+- [ ] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`.
 
 ---
 
