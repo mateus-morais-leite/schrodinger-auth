@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisCore IAM — Autenticação Corporativa</title>
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --surface: #131a2a;
+            --border: #232f46;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --danger-bg: rgba(239, 68, 68, 0.12);
+            --danger-border: rgba(239, 68, 68, 0.35);
+            --danger-text: #fca5a5;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: radial-gradient(circle at 50% 0%, #17233b 0%, var(--bg) 65%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .card {
+            width: 100%;
+            max-width: 410px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2.25rem 2rem;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .brand-mark {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 1rem;
+            letter-spacing: -0.5px;
+        }
+        .brand-text h1 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+        .brand-text p {
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        .alert {
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            color: var(--danger-text);
+            padding: 0.75rem 0.9rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
+        }
+        .field {
+            margin-bottom: 1.15rem;
+        }
+        label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+        input {
+            width: 100%;
+            padding: 0.7rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #0d1320;
+            color: var(--text);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+        input:focus {
+            border-color: var(--accent);
+        }
+        button {
+            width: 100%;
+            margin-top: 0.5rem;
+            padding: 0.78rem 1rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        button:hover {
+            background: var(--accent-hover);
+        }
+        .footer-note {
+            margin-top: 1.5rem;
+            padding-top: 1.1rem;
+            border-top: 1px solid var(--border);
+            font-size: 0.76rem;
+            color: var(--muted);
+            text-align: center;
+            line-height: 1.45;
+        }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="brand">
+            <div class="brand-mark">AC</div>
+            <div class="brand-text">
+                <h1>AegisCore Cloud Console</h1>
+                <p>Single Sign-On &amp; Vault Gateway</p>
+            </div>
+        </div>
+
+        {% if error %}
+        <div class="alert" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="/login" autocomplete="off">
+            <div class="field">
+                <label for="username">Identificador Corporativo</label>
+                <input id="username" name="username" type="text" placeholder="admin" required autofocus>
+            </div>
+            <div class="field">
+                <label for="password">Senha de Acesso</label>
+                <input id="password" name="password" type="password" placeholder="••••••••••••" required>
+            </div>
+            <button type="submit">Autenticar no Console</button>
+        </form>
+
+        <div class="footer-note">
+            Acesso restrito a operadores autorizados. Sessões auditadas sob política ISO/IEC 27001.
+        </div>
+    </main>
+</body>
+</html>

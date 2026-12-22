@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="refresh" content="8">
+    <title>Schrödinger-Auth — Blue Team Cyber Deception SOC</title>
+    <style>
+        :root {
+            --bg: #070b12;
+            --surface: #101726;
+            --surface-alt: #0c121e;
+            --border: #1e2b45;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --cyan: #38bdf8;
+            --amber: #fbbf24;
+            --red: #f87171;
+            --red-bg: rgba(239, 68, 68, 0.16);
+            --mono: "JetBrains Mono", Consolas, monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .soc-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .pulse {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 12px var(--cyan);
+        }
+        .soc-sub {
+            font-size: 0.8rem;
+            color: var(--muted);
+            font-family: var(--mono);
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 1.75rem 2rem 3rem;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        .stat-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.15rem 1.3rem;
+        }
+        .stat-box.critical {
+            border-color: rgba(248, 113, 113, 0.5);
+            background: linear-gradient(180deg, rgba(239, 68, 68, 0.08), var(--surface));
+        }
+        .stat-box span {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-bottom: 0.35rem;
+        }
+        .stat-box strong {
+            font-size: 1.65rem;
+            font-family: var(--mono);
+        }
+        .stat-box.critical strong { color: var(--red); }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 1.6rem;
+            overflow-x: auto;
+        }
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-header h2 { font-size: 0.95rem; }
+        .panel-header small { color: var(--muted); font-size: 0.78rem; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.83rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.75rem 1.1rem;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        th {
+            font-size: 0.73rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            background: var(--surface-alt);
+        }
+        tr.row-critical { background: var(--red-bg); }
+        code {
+            font-family: var(--mono);
+            font-size: 0.77rem;
+            color: #93c5fd;
+        }
+        .pill {
+            display: inline-block;
+            padding: 0.18rem 0.5rem;
+            border-radius: 999px;
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .pill-CRITICAL { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+        .pill-HIGH { background: rgba(251, 191, 36, 0.18); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+        .pill-WARNING { background: rgba(56, 189, 248, 0.14); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.3); }
+        .pill-INFO { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+        .empty {
+            padding: 1.75rem;
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.86rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="soc-title">
+            <span class="pulse"></span>
+            <div>
+                <strong>Schrödinger-Auth // Blue Team Deception Console</strong>
+                <div class="soc-sub">Telemetria Forense do Universo Espelho (Auto-Refresh: 8s)</div>
+            </div>
+        </div>
+        <div class="soc-sub">Fonte: logs/forensics.jsonl</div>
+    </header>
+
+    <main class="container">
+        <section class="stats">
+            <div class="stat-box">
+                <span>Sessões Espelho Ativas</span>
+                <strong>{{ telemetry.active_sessions_count }}</strong>
+            </div>
+            <div class="stat-box critical">
+                <span>Alertas Críticos (Canary Tokens)</span>
+                <strong>{{ telemetry.canary_alerts_count }}</strong>
+            </div>
+            <div class="stat-box">
+                <span>Capturas Totais no Honeypot</span>
+                <strong>{{ telemetry.captures_total_count }}</strong>
+            </div>
+            <div class="stat-box">
+                <span>Tentativas de Brute-Force Pré-Captura</span>
+                <strong>{{ telemetry.failed_logins_count }}</strong>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Invasores Confinados no Universo Espelho (Sessões Ativas)</h2>
+                <small>Rastreamento por session_id determinístico</small>
+            </div>
+            {% if telemetry.active_sessions %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Session ID</th>
+                        <th>IP de Origem</th>
+                        <th>Usuário Alvo</th>
+                        <th>Motivo da Captura</th>
+                        <th>Ações</th>
+                        <th>Canaries Disparados</th>
+                        <th>Última Atividade (UTC)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sess in telemetry.active_sessions %}
+                    <tr class="{% if sess.canary_triggers > 0 %}row-critical{% endif %}">
+                        <td><code>{{ sess.session_id[:12] }}…</code></td>
+                        <td><code>{{ sess.ip }}</code></td>
+                        <td>{{ sess.username }}</td>
+                        <td><code>{{ sess.capture_reason }}</code></td>
+                        <td>{{ sess.actions_count }}</td>
+                        <td><strong>{{ sess.canary_triggers }}</strong></td>
+                        <td><code>{{ sess.last_seen_at }}</code></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty">Nenhuma sessão espelho ativa no momento.</div>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Stream de Eventos Forenses em Tempo Real</h2>
+                <small>Últimos {{ telemetry.events | length }} registros</small>
+            </div>
+            {% if telemetry.events %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Timestamp (UTC)</th>
+                        <th>Severidade</th>
+                        <th>Evento</th>
+                        <th>IP</th>
+                        <th>Usuário</th>
+                        <th>Rota / Método</th>
+                        <th>Detalhes &amp; User-Agent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ev in telemetry.events %}
+                    <tr class="{% if ev.event_type == 'CANARY_TRIGGERED' %}row-critical{% endif %}">
+                        <td><code>{{ ev.timestamp }}</code></td>
+                        <td><span class="pill pill-{{ ev.severity }}">{{ ev.severity }}</span></td>
+                        <td><code>{{ ev.event_type }}</code></td>
+                        <td><code>{{ ev.ip }}</code></td>
+                        <td>{{ ev.username or "-" }}</td>
+                        <td><code>{{ ev.method }} {{ ev.path }}</code></td>
+                        <td>
+                            <code>{{ ev.details | tojson }}</code><br>
+                            <small style="color: var(--muted);">UA: {{ ev.user_agent }}</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty">Nenhum evento forense registrado ainda.</div>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

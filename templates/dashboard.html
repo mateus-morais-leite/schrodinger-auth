@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisCore Cloud Console — Painel Administrativo</title>
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --surface: #131a2a;
+            --surface-alt: #0f1523;
+            --border: #232f46;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --success: #34d399;
+            --mono: "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0.95rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+        }
+        .badge-env {
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            padding: 0.22rem 0.55rem;
+            border-radius: 999px;
+            background: rgba(52, 211, 153, 0.14);
+            color: var(--success);
+            border: 1px solid rgba(52, 211, 153, 0.3);
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1.15rem;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+        .logout-link {
+            color: var(--text);
+            text-decoration: none;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            font-size: 0.8rem;
+        }
+        .logout-link:hover { border-color: var(--muted); }
+        .container {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 1.85rem 2rem 3rem;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        .metric-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.15rem 1.25rem;
+        }
+        .metric-card span {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+        .metric-card strong {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .panel-header h2 {
+            font-size: 0.96rem;
+            font-weight: 600;
+        }
+        .panel-header small {
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.8rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+        }
+        th {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+            background: var(--surface-alt);
+        }
+        tr:last-child td { border-bottom: none; }
+        code {
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            background: #0b101b;
+            padding: 0.22rem 0.48rem;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+            color: #93c5fd;
+        }
+        .artifact-list {
+            padding: 1rem 1.25rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+        .artifact-item {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 0.85rem;
+        }
+        .artifact-item h3 {
+            font-family: var(--mono);
+            font-size: 0.88rem;
+            margin-bottom: 0.3rem;
+            color: #f8fafc;
+        }
+        .artifact-item p {
+            font-size: 0.8rem;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+        .btn-download {
+            display: inline-block;
+            text-align: center;
+            text-decoration: none;
+            background: rgba(59, 130, 246, 0.16);
+            color: #93c5fd;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            padding: 0.5rem 0.85rem;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            font-weight: 500;
+        }
+        .btn-download:hover {
+            background: var(--accent);
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-left">
+            <strong>AegisCore Cloud Console</strong>
+            <span class="badge-env">{{ data.environment_tag }}</span>
+        </div>
+        <div class="header-right">
+            <span>Operador: <strong>{{ data.username }}</strong></span>
+            <a class="logout-link" href="/logout">Encerrar Sessão</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="metrics-grid">
+            <div class="metric-card">
+                <span>Clusters Kubernetes</span>
+                <strong>{{ data.metrics.active_clusters }}</strong>
+            </div>
+            <div class="metric-card">
+                <span>Liquidação Mensal (FinOps)</span>
+                <strong>{{ data.metrics.monthly_settlement }}</strong>
+            </div>
+            <div class="metric-card">
+                <span>Segredos Ativos no Vault</span>
+                <strong>{{ data.metrics.vault_secrets }}</strong>
+            </div>
+            <div class="metric-card">
+                <span>Disponibilidade SLA</span>
+                <strong>{{ data.metrics.uptime }}</strong>
+            </div>
+        </section>
+
+        {% if data.artifacts %}
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Snapshots &amp; Cofre de Recuperação de Desastres</h2>
+                <small>Acesso privilegiado liberado para exportação</small>
+            </div>
+            <div class="artifact-list">
+                {% for item in data.artifacts %}
+                <div class="artifact-item">
+                    <div>
+                        <h3>{{ item.label }}</h3>
+                        <p>{{ item.description }}</p>
+                    </div>
+                    <a class="btn-download" href="{{ item.url }}">Baixar Arquivo ({{ item.filename }})</a>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Credenciais de Serviço &amp; Chaves de API Internas</h2>
+                <small>Sincronizado com Vault IAM</small>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Serviço</th>
+                        <th>Escopo</th>
+                        <th>Chave Ativa</th>
+                        <th>Última Rotação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for key in data.api_keys %}
+                    <tr>
+                        <td>{{ key.service }}</td>
+                        <td><code>{{ key.scope }}</code></td>
+                        <td><code>{{ key.key_value }}</code></td>
+                        <td>{{ key.rotated_at }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2>Diretório de Operadores Privilegiados</h2>
+                <small>Controle de Acesso Baseado em Função (RBAC)</small>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>E-mail Corporativo</th>
+                        <th>Função</th>
+                        <th>Status MFA</th>
+                        <th>Último IP Interno</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in data.internal_users %}
+                    <tr>
+                        <td>{{ user.name }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.role }}</td>
+                        <td>{{ user.mfa }}</td>
+                        <td><code>{{ user.last_ip }}</code></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </main>
+</body>
+</html>

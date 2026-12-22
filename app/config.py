@@ -1,0 +1,96 @@
+"""Application configuration loaded from environment variables."""
+
+from __future__ import annotations
+
+import os
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+_EPHEMERAL_DEV_SECRET = secrets.token_hex(32)
+
+
+def _parse_bool(value: str | None, default: bool) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_csv(value: str | None, default: tuple[str, ...]) -> tuple[str, ...]:
+    if value is None:
+        return default
+    items = tuple(part.strip().lower() for part in value.split(",") if part.strip())
+    return items
+
+
+@dataclass(slots=True)
+class Settings:
+    """Runtime configuration for Schrödinger-Auth."""
+
+    secret_key: str
+    jwt_algorithm: str = "HS256"
+    jwt_ttl_seconds: int = 3600
+    cookie_name: str = "schrodinger_session"
+
+    admin_username: str = "admin"
+    admin_password: str = "Admin@2026"
+
+    max_failed_attempts: int = 3
+    detection_window_seconds: int = 300
+    suspicious_user_agents: tuple[str, ...] = (
+        "sqlmap",
+        "hydra",
+        "nikto",
+        "gobuster",
+        "dirbuster",
+        "wfuzz",
+        "nmap",
+        "masscan",
+        "curl",
+    )
+
+    blueteam_token: str = ""
+    blueteam_local_only: bool = True
+
+    forensics_log_path: Path = BASE_DIR / "logs" / "forensics.jsonl"
+
+
+def load_settings() -> Settings:
+    """Load settings from environment variables with safe local-dev defaults."""
+    raw_log_path = os.getenv("FORENSICS_LOG_PATH", "logs/forensics.jsonl")
+    log_path = Path(raw_log_path)
+    if not log_path.is_absolute():
+        log_path = BASE_DIR / log_path
+
+    return Settings(
+        secret_key=os.getenv("SECRET_KEY") or _EPHEMERAL_DEV_SECRET,
+        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
+        jwt_ttl_seconds=int(os.getenv("JWT_TTL_SECONDS", "3600")),
+        cookie_name=os.getenv("SESSION_COOKIE_NAME", "schrodinger_session"),
+        admin_username=os.getenv("ADMIN_USERNAME", "admin"),
+        admin_password=os.getenv("ADMIN_PASSWORD", "Admin@2026"),
+        max_failed_attempts=int(os.getenv("MAX_FAILED_ATTEMPTS", "3")),
+        detection_window_seconds=int(os.getenv("DETECTION_WINDOW_SECONDS", "300")),
+        suspicious_user_agents=_parse_csv(
+            os.getenv("SUSPICIOUS_USER_AGENTS"),
+            (
+                "sqlmap",
+                "hydra",
+                "nikto",
+                "gobuster",
+                "dirbuster",
+                "wfuzz",
+                "nmap",
+                "masscan",
+                "curl",
+            ),
+        ),
+        blueteam_token=os.getenv("BLUETEAM_TOKEN", ""),
+        blueteam_local_only=_parse_bool(os.getenv("BLUETEAM_LOCAL_ONLY"), default=True),
+        forensics_log_path=log_path,
+    )
