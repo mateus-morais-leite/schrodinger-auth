@@ -52,12 +52,12 @@ flowchart TD
     CHECK -->|"Não"| FAIL["HTTP 401 Invalid<br/>Incrementa falhas na janela"]
     CHECK -->|"Sim"| REAL_JWT["Emite JWT Real (302)<br/>universe: real"]
 
-    REAL_JWT --> REAL_DASH["/dashboard (Universo Real)<br/>Dados operacionais legítimos"]
+    REAL_JWT --> REAL_DASH["/dashboard (Universo Real)<br/>Standalone ou Reverse Proxy (UPSTREAM_URL)"]
 
     MIRROR_JWT --> MIRROR_DASH["/dashboard (Universo Espelho)<br/>Dados sintéticos Faker (seed = session_id)"]
     MIRROR_JWT --> TARPIT["Tarpit Progressivo (tarpit.py)<br/>Atraso assíncrono crescente por ação"]
     TARPIT --> TRAPS["Rotas Armadilha (traps.py)<br/>/.env · /.git/config · /api/v1/export · /api/v1/secrets"]
-    MIRROR_DASH --> CANARY["Canary Tokens (/canary/{token_id})<br/>backup_clientes_2026.csv / credenciais_aws.txt"]
+    MIRROR_DASH --> CANARY["Canary Tokens (PUBLIC_BASE_URL/canary/{id})<br/>backup_clientes_2026.csv / credenciais_aws.txt"]
     TRAPS --> CANARY
     CANARY <--> STATE
 
@@ -68,6 +68,7 @@ flowchart TD
     CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
 
     LOG --> ALERTS["AlertDispatcher (alerts.py)<br/>Webhooks Discord / Slack / Telegram"]
+    LOG --> SOAR["SoarResponder (soar.py)<br/>Cloudflare WAF / SOAR Webhook (Dry-Run)"]
     LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões, Métricas 24h (SVG) & Export SIEM"]
     SOC --> SIEM["Exportação SIEM (siem.py)<br/>CEF · Elastic ECS (NDJSON) · JSONL"]
     STATE --> SOC
@@ -77,7 +78,7 @@ flowchart TD
 
 ## Demo
 
-> *Espaço reservado para capturas de tela e GIFs demonstrativos da release `v1.0.1`.*
+> *Espaço reservado para capturas de tela e GIFs demonstrativos da release `v1.1.0`.*
 
 | Fluxo | Prévia Visual |
 | :--- | :--- |
@@ -209,7 +210,7 @@ docker compose up --build -d
 ```
 
 - O serviço sobe em `http://127.0.0.1:8000` com `STATE_BACKEND=redis` e 2 workers Uvicorn.
-- O endpoint `GET /health` valida a conectividade com o backend de estado (`memory` ou `redis`), retornando `200 OK` (`{"status": "ok", "version": "1.0.1", "state_backend": "redis"}`) ou `503 Service Unavailable` caso o Redis esteja indisponível.
+- O endpoint `GET /health` valida a conectividade com o backend de estado (`memory` ou `redis`), retornando `200 OK` (`{"status": "ok", "version": "1.1.0", "mode": "standalone", "state_backend": "redis"}`) ou `503 Service Unavailable` caso o Redis esteja indisponível.
 - Em ambiente Docker, o console Blue Team usa `BLUETEAM_TOKEN` (padrão `change-me-soc-token`, personalizável no `.env`):
   `http://127.0.0.1:8000/blueteam?token=change-me-soc-token`
 - Os logs forenses são persistidos no host em `./logs/forensics.jsonl`.

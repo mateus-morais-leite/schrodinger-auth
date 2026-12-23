@@ -1,4 +1,4 @@
-# Threat Model — Schrödinger-Auth (`v1.0.x`)
+# Threat Model — Schrödinger-Auth (`v1.1.x`)
 
 Este documento descreve o modelo de ameaças, as fronteiras de confiança, a análise **STRIDE**, as limitações conhecidas e o checklist de hardening em produção do **Schrödinger-Auth** sob a ótica de Engenharia de Segurança de Aplicações (AppSec) e Engenharia de Detecção (Blue Team).
 
@@ -19,9 +19,10 @@ Este documento descreve o modelo de ameaças, as fronteiras de confiança, a an�
 
 ### Fronteiras de Confiança
 1. **Internet Pública → Gateway FastAPI (`/login`, `/dashboard`, `/canary/*`, `/.env`, `/api/v1/*`):** Entrada não confiável; sujeita a spoofing de headers, força bruta, scanners automatizados e payloads maliciosos.
-2. **Gateway → Estado Compartilhado (Redis):** Canal interno multi-worker; deve ser isolado em rede privada com autenticação/TLS.
-3. **Gateway → Canais Externos de Alerta (Discord/Slack/Telegram):** Tráfego de saída assíncrono com timeouts curtos; falhas não podem degradar a disponibilidade.
-4. **Analista SOC → Console `/blueteam`:** Fronteira administrativa protegida por restrição local (`BLUETEAM_LOCAL_ONLY`) ou token `BLUETEAM_TOKEN` em tempo constante.
+2. **Gateway → Aplicação Real (`UPSTREAM_URL`, modo Reverse Proxy):** Tráfego legítimo (`real`) encaminhado via `app/proxy.py` com remoção de headers *hop-by-hop* e `X-BlueTeam-Token`, e detecção de loop (`X-Schrodinger-Proxy-Hop` → `508 Loop Detected`). Sessões `mirror` jamais alcançam o upstream.
+3. **Gateway → Estado Compartilhado (Redis):** Canal interno multi-worker; deve ser isolado em rede privada com autenticação/TLS.
+4. **Gateway → Canais Externos de Alerta & SOAR/WAF (Discord/Slack/Telegram/Cloudflare/SOAR):** Tráfego de saída assíncrono com timeouts curtos; falhas não podem degradar a disponibilidade.
+5. **Analista SOC → Console `/blueteam`:** Fronteira administrativa protegida por restrição local (`BLUETEAM_LOCAL_ONLY`) ou token `BLUETEAM_TOKEN` em tempo constante.
 
 ---
 
@@ -39,7 +40,18 @@ Este documento descreve o modelo de ameaças, as fronteiras de confiança, a an�
 
 ---
 
-## 3. O que o Schrödinger-Auth Mitiga
+## 3. Superfície Adicional de Produção (`v1.1.x`: Reverse Proxy & SOAR/WAF)
+
+- **Reverse Proxy (`app/proxy.py`):**
+  - *Risco de Proxy Loop / Request Smuggling / Vazamento de Headers Internos:* mitigado pela remoção de headers *hop-by-hop* (RFC 9110, incluindo headers nominados em `Connection`), remoção de `X-BlueTeam-Token` antes de encaminhar ao upstream, timeout configurável (`UPSTREAM_TIMEOUT_SECONDS`) e cabeçalho anti-loop `X-Schrodinger-Proxy-Hop` (retorna `508 Loop Detected`).
+  - *Isolamento `mirror` → Upstream:* sessões capturadas no Universo Espelho nunca são encaminhadas ao `UPSTREAM_URL` (nem no `/login`, nem no `/dashboard`, nem na rota catch-all).
+- **Resposta Ativa SOAR / Cloudflare WAF (`app/soar.py`):**
+  - *Risco de Auto-DoS / Bloqueio Indevido de IP:* mitigado por **`SOAR_DRY_RUN=true` por padrão** (simula bloqueio sem chamadas externas durante pilotos), disparo restrito a eventos de altíssima confiança (`SOAR_TRIGGER_EVENTS=CANARY_TRIGGERED`), deduplicação por `(ip, event_type)` (`SOAR_DEDUP_SECONDS=300`) e exclusão explícita de IPs não bloqueáveis (`127.0.0.1`, `::1`, `localhost`, `unknown`, `testclient`).
+  - *Sigilo de Credenciais SOAR:* `CLOUDFLARE_API_TOKEN` e `SOAR_AUTH_HEADER` nunca são registrados em logs forenses ou mensagens de exceção.
+
+---
+
+## 4. O que o Schrödinger-Auth Mitiga
 
 - **Força Bruta & Credential Stuffing:** Absorve ataques acima de `MAX_FAILED_ATTEMPTS` sem emitir `403`/`429` reveladores, preservando o sinal de detecção.
 - **Reconhecimento Automatizado:** Detecta scanners/ferramentas ofensivas (`sqlmap`, `hydra`, `nikto`, `gobuster`, `nmap`, `curl`, etc.) e os redireciona silenciosamente para o Universo Espelho.
@@ -49,7 +61,7 @@ Este documento descreve o modelo de ameaças, as fronteiras de confiança, a an�
 
 ---
 
-## 4. Limitações Conhecidas e Non-Goals
+## 5. Limitações Conhecidas e Non-Goals
 
 - **Não substitui WAF, MFA ou Rate-Limiting L3/L4/L7:** O Schrödinger-Auth complementa a defesa em profundidade, não atua como barreira única contra DDoS ou exploits de camada de rede.
 - **Risco de Fingerprinting do Universo Espelho:** Um atacante sofisticado pode notar padrões sintéticos (ex.: diferenças de volume de dados, CPFs gerados aleatoriamente ou tempo de resposta crescente do Tarpit).
@@ -59,7 +71,7 @@ Este documento descreve o modelo de ameaças, as fronteiras de confiança, a an�
 
 ---
 
-## 5. Checklist de Deploy Seguro em Produção
+## 6. Checklist de Deploy Seguro em Produção
 
 - [ ] **HTTPS / TLS 1.3** configurado no proxy reverso na frente do gateway.
 - [ ] **`COOKIE_SECURE=true`** habilitado no `.env` de produção.

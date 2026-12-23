@@ -26,8 +26,11 @@ _HOP_BY_HOP_HEADERS = frozenset(
         "upgrade",
         "host",
         "content-length",
+        "x-blueteam-token",
     }
 )
+
+_PROXY_LOOP_HEADER = "x-schrodinger-proxy-hop"
 
 
 class UpstreamProxy:
@@ -53,12 +56,19 @@ class UpstreamProxy:
         return f"{base}{path}?{query}" if query else f"{base}{path}"
 
     def _build_forward_headers(self, request: Request) -> dict[str, str]:
+        connection_nominated = {
+            item.strip().lower()
+            for item in request.headers.get("connection", "").split(",")
+            if item.strip()
+        }
+        blocked = _HOP_BY_HOP_HEADERS | connection_nominated
         headers: dict[str, str] = {}
         for key, value in request.headers.items():
-            if key.lower() not in _HOP_BY_HOP_HEADERS:
+            if key.lower() not in blocked:
                 headers[key] = value
         headers["X-Forwarded-For"] = extract_client_ip(request)
         headers["X-Forwarded-Proto"] = request.url.scheme
+        headers[_PROXY_LOOP_HEADER] = "1"
         return headers
 
     async def forward(
@@ -71,6 +81,13 @@ class UpstreamProxy:
             return JSONResponse(
                 content={"detail": "Upstream proxy is not configured"},
                 status_code=503,
+            )
+
+        if request.headers.get(_PROXY_LOOP_HEADER):
+            logger.warning("Upstream proxy loop detected on path=%s", request.url.path)
+            return JSONResponse(
+                content={"detail": "Proxy loop detected"},
+                status_code=508,
             )
 
         target_url = self._build_target_url(request)

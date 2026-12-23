@@ -14,7 +14,7 @@ from app.config import Settings
 
 logger = logging.getLogger("schrodinger.soar")
 
-_NON_BLOCKABLE_IPS = frozenset({"", "unknown", "testclient"})
+_NON_BLOCKABLE_IPS = frozenset({"", "unknown", "testclient", "127.0.0.1", "::1", "localhost"})
 
 
 def build_cloudflare_block_payload(event: dict[str, Any]) -> dict[str, Any]:

@@ -159,6 +159,31 @@ def test_reverse_proxy_handles_upstream_failure_and_username_parsing(tmp_path: P
     assert resp.status_code == 502
     assert resp.json()["detail"] == "Upstream service unavailable"
 
+    # Proxy loop protection returns 508 Loop Detected
+    loop_resp = client.get("/api/orders", headers={"X-Schrodinger-Proxy-Hop": "1"})
+    assert loop_resp.status_code == 508
+
+    # X-BlueTeam-Token and Connection-nominated hop-by-hop headers are never forwarded to upstream
+    seen_headers: dict[str, str] = {}
+
+    def header_inspector(request: httpx.Request) -> httpx.Response:
+        seen_headers.update({k.lower(): v for k, v in request.headers.items()})
+        return httpx.Response(200, text="ok")
+
+    inspect_proxy = UpstreamProxy(settings=settings, transport=httpx.MockTransport(header_inspector))
+    inspect_client = TestClient(create_app(settings=settings, upstream_proxy=inspect_proxy))
+    inspect_client.get(
+        "/api/check",
+        headers={
+            "X-BlueTeam-Token": "top-secret-soc-token",
+            "Connection": "X-Custom-Hop",
+            "X-Custom-Hop": "drop-me",
+        },
+    )
+    assert "x-blueteam-token" not in seen_headers
+    assert "x-custom-hop" not in seen_headers
+    assert seen_headers.get("x-schrodinger-proxy-hop") == "1"
+
 
 def test_soar_responder_dry_run_cloudflare_webhook_and_resilience(tmp_path: Path) -> None:
     """SoarResponder supports dry-run, Cloudflare WAF block, generic SOAR webhook, dedup, and errors."""
