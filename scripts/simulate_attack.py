@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Interactive local attack & cyber deception simulation script for Schrödinger-Auth.
 
 Runs three end-to-end scenarios against a running gateway instance:
