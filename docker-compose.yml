@@ -27,6 +27,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production-use-a-64-char-random-hex-secret-key-2026}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-schrodinger_session}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}

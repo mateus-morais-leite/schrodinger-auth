@@ -1,4 +1,4 @@
-# Threat Model — Schrödinger-Auth (`v1.0.0`)
+# Threat Model — Schrödinger-Auth (`v1.0.x`)
 
 Este documento descreve o modelo de ameaças, as fronteiras de confiança, a análise **STRIDE**, as limitações conhecidas e o checklist de hardening em produção do **Schrödinger-Auth** sob a ótica de Engenharia de Segurança de Aplicações (AppSec) e Engenharia de Detecção (Blue Team).
 

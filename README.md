@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/badge/release-v1.0.1-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
@@ -19,10 +20,10 @@
 - [Estrutura do Projeto](#estrutura-do-projeto)
 - [Instalação e Execução](#instalação-e-execução)
 - [Passo a Passo: Simulando um Ataque](#passo-a-passo-simulando-um-ataque)
-- [Executando os Testes Automatizados](#executando-os-testes-automatizados)
+- [Executando os Testes, Linter e SAST](#executando-os-testes-linter-e-sast)
 - [Threat Model & Segurança](#threat-model--segurança)
 - [Roadmap](#roadmap)
-- [Aviso de Uso Ético e Educacional](#aviso-de-uso-ético-e-educacional)
+- [Licença e Uso Ético](#aviso-de-uso-ético-e-educacional)
 
 ---
 
@@ -67,7 +68,7 @@ flowchart TD
     CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
 
     LOG --> ALERTS["AlertDispatcher (alerts.py)<br/>Webhooks Discord / Slack / Telegram"]
-    LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas, alertas & export SIEM"]
+    LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões, Métricas 24h (SVG) & Export SIEM"]
     SOC --> SIEM["Exportação SIEM (siem.py)<br/>CEF · Elastic ECS (NDJSON) · JSONL"]
     STATE --> SOC
 ```
@@ -76,7 +77,7 @@ flowchart TD
 
 ## Demo
 
-> *Espaço reservado para capturas de tela e GIFs demonstrativos da release `v0.1.0`.*
+> *Espaço reservado para capturas de tela e GIFs demonstrativos da release `v1.0.1`.*
 
 | Fluxo | Prévia Visual |
 | :--- | :--- |
@@ -134,7 +135,7 @@ schrodinger-auth/
 │   └── test_hardening_and_metrics.py # Testes de security headers, cookies, métricas SOC e edge cases
 ├── .github/
 │   └── workflows/
-│       └── ci.yml           # Pipeline GitHub Actions (Python 3.11/3.12 + gate >= 80% cov)
+│       └── ci.yml           # Pipeline GitHub Actions (ruff + bandit SAST + pytest >= 80% cov)
 ├── docs/
 │   └── THREAT_MODEL.md      # Modelo de ameaças STRIDE, limitações e checklist de produção
 ├── scripts/
@@ -144,6 +145,8 @@ schrodinger-auth/
 ├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
 ├── .dockerignore
 ├── CHANGELOG.md
+├── LICENSE                  # Licença MIT
+├── SECURITY.md              # Política de divulgação responsável e versões suportadas
 ├── .env.example
 ├── .gitignore
 ├── pytest.ini
@@ -201,7 +204,7 @@ docker compose up --build -d
 ```
 
 - O serviço sobe em `http://127.0.0.1:8000` com `STATE_BACKEND=redis` e 2 workers Uvicorn.
-- O endpoint `GET /health` valida a conectividade com o backend de estado (`memory` ou `redis`), retornando `200 OK` (`{"status": "ok", "version": "0.2.0", "state_backend": "redis"}`) ou `503 Service Unavailable` caso o Redis esteja indisponível.
+- O endpoint `GET /health` valida a conectividade com o backend de estado (`memory` ou `redis`), retornando `200 OK` (`{"status": "ok", "version": "1.0.1", "state_backend": "redis"}`) ou `503 Service Unavailable` caso o Redis esteja indisponível.
 - Em ambiente Docker, o console Blue Team usa `BLUETEAM_TOKEN` (padrão `change-me-soc-token`, personalizável no `.env`):
   `http://127.0.0.1:8000/blueteam?token=change-me-soc-token`
 - Os logs forenses são persistidos no host em `./logs/forensics.jsonl`.
@@ -241,7 +244,7 @@ Exportação SIEM e métricas visuais autenticadas no console Blue Team:
 #### Hardening de Cookies & Headers HTTP (`v1.0.0`)
 
 - **Security Headers globais:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` e `Content-Security-Policy` estrita (`script-src 'none'`).
-- **Cookies endurecidos:** `HttpOnly=True`, `SameSite=lax` e `Secure` controlado por `COOKIE_SECURE` (padrão `false` para dev local HTTP; defina `true` atrás de HTTPS em produção).
+- **Cookies endurecidos:** `HttpOnly=True`, `SameSite=lax`, nome configurável via `SESSION_COOKIE_NAME` (padrão `schrodinger_session`) e flag `Secure` controlada por `COOKIE_SECURE` (padrão `false` para dev local HTTP; defina `true` atrás de HTTPS em produção).
 - **Redação forense:** Headers e query params sensíveis (`cookie`, `authorization`, `x-blueteam-token`, `token`, `password`, `secret`, `api_key`, `access_token`) são redatados antes de gravar no `logs/forensics.jsonl`.
 
 ---
@@ -297,7 +300,10 @@ pytest -v --cov=app --cov-report=term-missing --cov-fail-under=80
 
 ## Threat Model & Segurança
 
-A análise completa de **superfície de ataque**, **STRIDE**, **mitigações**, **limitações conhecidas (non-goals)** e o **checklist de deploy seguro em produção** estão documentados em [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+- **Threat Model (STRIDE, limitações e checklist de produção):** [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
+- **Política de Divulgação Responsável:** [`SECURITY.md`](SECURITY.md)
+- **Histórico de Versões:** [`CHANGELOG.md`](CHANGELOG.md)
+- **Licença:** [`LICENSE`](LICENSE) (MIT)
 
 ---
 
