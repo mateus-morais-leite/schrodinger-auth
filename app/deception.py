@@ -270,3 +270,178 @@ class DeceptionEngine:
             ],
             "artifacts": [],
         }
+
+    def _register_single_canary(
+        self,
+        session_id: str,
+        username: str,
+        artifact_slug: str,
+        filename: str,
+        label: str,
+        description: str,
+        media_type: str,
+        content: str,
+    ) -> CanaryTokenRecord:
+        """Create and persist a single Canary Token record in StateStore."""
+        token_id = self._derive_token_id(session_id, artifact_slug)
+        record = CanaryTokenRecord(
+            token_id=token_id,
+            session_id=session_id,
+            target_username=username,
+            artifact_slug=artifact_slug,
+            filename=filename,
+            label=label,
+            description=description,
+            media_type=media_type,
+            content=content,
+            created_at=datetime.now(timezone.utc).isoformat(),
+        )
+        ttl = max(self.settings.jwt_ttl_seconds, self.settings.canary_ttl_seconds)
+        self.store.save_canary(record.token_id, asdict(record), ttl_seconds=ttl)
+        return record
+
+    def build_dotenv_lure(self, seed_key: str, username: str) -> tuple[str, str]:
+        """Generate a deterministic fake .env file with an embedded Canary Token URL."""
+        db_pass = hashlib.sha256(f"dotenv-db:{seed_key}".encode("utf-8")).hexdigest()[:24]
+        jwt_decoy = hashlib.sha256(f"dotenv-jwt:{seed_key}".encode("utf-8")).hexdigest()[:48]
+        aws_key = hashlib.sha1(f"dotenv-aws:{seed_key}".encode("utf-8")).hexdigest()[:16].upper()
+        aws_secret = hashlib.sha256(f"dotenv-aws-sec:{seed_key}".encode("utf-8")).hexdigest()[:40]
+        token_id = self._derive_token_id(seed_key, "trap_dotenv")
+
+        content = (
+            "# PRODUCTION ENVIRONMENT - FINOPS CORE GATEWAY\n"
+            "APP_ENV=production\n"
+            "APP_REGION=sa-east-1\n"
+            f"SECRET_KEY={jwt_decoy}\n"
+            f"DATABASE_URL=postgresql://finops_admin:{db_pass}@10.24.12.40:5432/ledger_prod\n"
+            f"REDIS_URL=redis://:r3d1s_{db_pass[:12]}@10.24.12.41:6379/0\n"
+            f"AWS_ACCESS_KEY_ID=AKIA{aws_key}\n"
+            f"AWS_SECRET_ACCESS_KEY={aws_secret}\n"
+            f"VAULT_AUDIT_CALLBACK=http://127.0.0.1:8000/canary/{token_id}\n"
+        )
+        self._register_single_canary(
+            session_id=seed_key,
+            username=username,
+            artifact_slug="trap_dotenv",
+            filename="dotenv_callback.txt",
+            label=".env callback",
+            description="Callback embutido no arquivo armadilha /.env",
+            media_type="text/plain; charset=utf-8",
+            content=f"# VAULT CALLBACK ACKNOWLEDGED\ntoken_ref={token_id}\nstatus=verified\n",
+        )
+        return content, token_id
+
+    def build_git_config_lure(self, seed_key: str, username: str) -> tuple[str, str]:
+        """Generate a deterministic fake .git/config with an embedded Canary Token."""
+        git_pat = hashlib.sha256(f"git-pat:{seed_key}".encode("utf-8")).hexdigest()[:32]
+        token_id = self._derive_token_id(seed_key, "trap_git_config")
+
+        content = (
+            "[core]\n"
+            "\trepositoryformatversion = 0\n"
+            "\tfilemode = true\n"
+            "\tbare = false\n"
+            "\tlogallrefupdates = true\n"
+            '[remote "origin"]\n'
+            f"\turl = https://svc-ci-deploy:ghp_{git_pat}@git.internal.corp.local/finops/core-gateway.git\n"
+            "\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+            '[branch "main"]\n'
+            "\tremote = origin\n"
+            "\tmerge = refs/heads/main\n"
+            '[hooks "audit"]\n'
+            f"\twebhook = http://127.0.0.1:8000/canary/{token_id}\n"
+        )
+        self._register_single_canary(
+            session_id=seed_key,
+            username=username,
+            artifact_slug="trap_git_config",
+            filename="git_audit_hook.txt",
+            label=".git/config webhook",
+            description="Webhook embutido na rota armadilha /.git/config",
+            media_type="text/plain; charset=utf-8",
+            content=f"# GIT AUDIT HOOK\ntoken_ref={token_id}\nstatus=ok\n",
+        )
+        return content, token_id
+
+    def build_api_export_lure(
+        self,
+        seed_key: str,
+        username: str,
+        fmt: str = "json",
+    ) -> tuple[dict[str, Any] | str, str]:
+        """Generate a deterministic synthetic export payload (JSON or CSV) with Canary URL."""
+        fake = Faker("pt_BR")
+        fake.seed_instance(self._seed_from_session(f"export:{seed_key}"))
+        token_id = self._derive_token_id(seed_key, "trap_api_export")
+
+        records: list[dict[str, Any]] = []
+        for idx in range(1, 9):
+            records.append(
+                {
+                    "account_id": f"ACC-{2000 + idx}",
+                    "holder_name": fake.name().replace(",", ""),
+                    "corporate_email": fake.company_email(),
+                    "tax_id": fake.cpf(),
+                    "segment": fake.random_element(["Enterprise", "Corporate", "GovCloud"]),
+                    "balance_brl": fake.random_int(min=80_000, max=1_450_000, step=2500),
+                }
+            )
+
+        self._register_single_canary(
+            session_id=seed_key,
+            username=username,
+            artifact_slug="trap_api_export",
+            filename="export_full_dump.csv",
+            label="/api/v1/export next_page",
+            description="Link de paginação/verificação embutido em /api/v1/export",
+            media_type="text/csv; charset=utf-8",
+            content="account_id,status\nACC-2001,archived\n",
+        )
+
+        if fmt.lower() == "csv":
+            lines = ["account_id,holder_name,corporate_email,tax_id,segment,balance_brl"]
+            for rec in records:
+                lines.append(
+                    f"{rec['account_id']},{rec['holder_name']},{rec['corporate_email']},"
+                    f"{rec['tax_id']},{rec['segment']},{rec['balance_brl']}.00"
+                )
+            lines.append(f"# full_archive_url=http://127.0.0.1:8000/canary/{token_id}")
+            return "\n".join(lines) + "\n", token_id
+
+        payload: dict[str, Any] = {
+            "environment": "PROD-SA-EAST-1",
+            "exported_by": username,
+            "total_records": len(records),
+            "records": records,
+            "next_archive_url": f"/canary/{token_id}",
+        }
+        return payload, token_id
+
+    def build_api_secrets_lure(self, seed_key: str, username: str) -> tuple[dict[str, Any], str]:
+        """Generate a deterministic synthetic secrets dump for /api/v1/secrets."""
+        token_id = self._derive_token_id(seed_key, "trap_api_secrets")
+        master_key = hashlib.sha256(f"vault-master:{seed_key}".encode("utf-8")).hexdigest()[:40]
+        signing_key = hashlib.sha256(f"vault-sign:{seed_key}".encode("utf-8")).hexdigest()[:32]
+
+        self._register_single_canary(
+            session_id=seed_key,
+            username=username,
+            artifact_slug="trap_api_secrets",
+            filename="vault_unseal_bundle.txt",
+            label="/api/v1/secrets unseal_url",
+            description="URL de unseal embutida em /api/v1/secrets",
+            media_type="text/plain; charset=utf-8",
+            content=f"# VAULT UNSEAL BUNDLE\ntoken_ref={token_id}\n",
+        )
+
+        payload: dict[str, Any] = {
+            "namespace": "finops-production",
+            "requested_by": username,
+            "secrets": {
+                "VAULT_MASTER_KEY": f"hvs.CAES_{master_key}",
+                "JWT_SIGNING_SECRET": f"sk_vault_{signing_key}",
+                "S3_KMS_KEY_ARN": f"arn:aws:kms:sa-east-1:904182736451:key/{seed_key[:12]}",
+            },
+            "recovery_bundle_url": f"/canary/{token_id}",
+        }
+        return payload, token_id

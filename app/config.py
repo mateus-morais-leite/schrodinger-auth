@@ -62,6 +62,11 @@ class Settings:
     redis_key_prefix: str = "schrodinger"
     canary_ttl_seconds: int = 86400
 
+    tarpit_enabled: bool = True
+    tarpit_base_delay_seconds: float = 0.2
+    tarpit_step_seconds: float = 0.3
+    tarpit_max_delay_seconds: float = 5.0
+
     forensics_log_path: Path = BASE_DIR / "logs" / "forensics.jsonl"
 
 
@@ -101,5 +106,9 @@ def load_settings() -> Settings:
         redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
         redis_key_prefix=os.getenv("REDIS_KEY_PREFIX", "schrodinger"),
         canary_ttl_seconds=int(os.getenv("CANARY_TTL_SECONDS", "86400")),
+        tarpit_enabled=_parse_bool(os.getenv("TARPIT_ENABLED"), default=True),
+        tarpit_base_delay_seconds=float(os.getenv("TARPIT_BASE_DELAY_SECONDS", "0.2")),
+        tarpit_step_seconds=float(os.getenv("TARPIT_STEP_SECONDS", "0.3")),
+        tarpit_max_delay_seconds=float(os.getenv("TARPIT_MAX_DELAY_SECONDS", "5.0")),
         forensics_log_path=log_path,
     )

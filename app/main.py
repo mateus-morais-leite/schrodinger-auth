@@ -14,13 +14,28 @@ from app.config import Settings, load_settings
 from app.deception import DeceptionEngine
 from app.detector import AnomalyDetector
 from app.forensics import ForensicsLogger
-from app.routes import blueteam, canary, dashboard, login
+from app.routes import blueteam, canary, dashboard, login, traps
 from app.state import StateStore, build_state_store
+from app.tarpit import apply_tarpit
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 # Routes that already emit dedicated high-context mirror forensic events
-_DEDICATED_FORENSIC_PREFIXES = ("/dashboard", "/canary/", "/login", "/blueteam", "/health")
+_DEDICATED_FORENSIC_PREFIXES = (
+    "/dashboard",
+    "/canary/",
+    "/login",
+    "/logout",
+    "/blueteam",
+    "/health",
+    "/.env",
+    "/.git/config",
+    "/api/v1/export",
+    "/api/v1/secrets",
+)
+
+# Routes exempt from progressive tarpit delays
+_TARPIT_EXEMPT_PREFIXES = ("/login", "/logout", "/blueteam", "/health")
 
 
 def create_app(
@@ -62,29 +77,39 @@ def create_app(
 
     @application.middleware("http")
     async def mirror_activity_middleware(request: Request, call_next):
-        """Record arbitrary endpoint probing performed by active Mirror sessions."""
+        """Apply progressive tarpit and record arbitrary probing for Mirror sessions."""
         path = request.url.path
-        if not any(path == p or path.startswith(p) for p in _DEDICATED_FORENSIC_PREFIXES):
+        if not any(path == p or path.startswith(p) for p in _TARPIT_EXEMPT_PREFIXES):
             raw_token = request.cookies.get(resolved_settings.cookie_name, "")
             if raw_token:
                 payload = decode_access_token(raw_token, resolved_settings)
                 if payload and payload.get("universe") == "mirror":
                     session_id = str(payload["session_id"])
-                    application.state.detector.store.touch_mirror_session(session_id)
-                    application.state.forensics.log_event(
-                        event_type="MIRROR_ROUTE_PROBE",
-                        severity="WARNING",
-                        universe="mirror",
-                        request=request,
-                        username=str(payload.get("sub", "")),
-                        session_id=session_id,
-                        details={"probed_path": path},
-                    )
+                    session = resolved_store.get_mirror_session(session_id)
+                    next_action = (session.actions_count + 1) if session is not None else 1
+                    delay = await apply_tarpit(next_action, resolved_settings)
+                    request.state.tarpit_delay_seconds = delay
+
+                    if not any(path == p or path.startswith(p) for p in _DEDICATED_FORENSIC_PREFIXES):
+                        resolved_store.touch_mirror_session(session_id)
+                        application.state.forensics.log_event(
+                            event_type="MIRROR_ROUTE_PROBE",
+                            severity="WARNING",
+                            universe="mirror",
+                            request=request,
+                            username=str(payload.get("sub", "")),
+                            session_id=session_id,
+                            details={
+                                "probed_path": path,
+                                "tarpit_delay_seconds": delay,
+                            },
+                        )
         return await call_next(request)
 
     application.include_router(login.router)
     application.include_router(dashboard.router)
     application.include_router(canary.router)
+    application.include_router(traps.router)
     application.include_router(blueteam.router)
 
     return application

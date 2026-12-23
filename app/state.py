@@ -50,6 +50,10 @@ class StateStore(Protocol):
         """Persist or update an active mirror session."""
         ...
 
+    def get_mirror_session(self, session_id: str) -> MirrorSession | None:
+        """Retrieve an active mirror session by ID, or None if missing/expired."""
+        ...
+
     def touch_mirror_session(self, session_id: str, canary_triggered: bool = False) -> None:
         """Update activity counters and last_seen timestamp on a mirror session."""
         ...
@@ -122,6 +126,17 @@ class InMemoryStateStore:
     def register_mirror_session(self, session: MirrorSession) -> None:
         with self._lock:
             self._mirror_sessions[session.session_id] = session
+
+    def get_mirror_session(self, session_id: str) -> MirrorSession | None:
+        now = time.time()
+        with self._lock:
+            session = self._mirror_sessions.get(session_id)
+            if session is None:
+                return None
+            if session.expires_at_epoch <= now:
+                self._mirror_sessions.pop(session_id, None)
+                return None
+            return session
 
     def touch_mirror_session(self, session_id: str, canary_triggered: bool = False) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -273,6 +288,27 @@ class RedisStateStore:
         pipe.expire(session_key, ttl)
         pipe.zadd(self._sessions_index_key(), {session.session_id: session.expires_at_epoch})
         pipe.execute()
+
+    def get_mirror_session(self, session_id: str) -> MirrorSession | None:
+        raw_data = self._client.hgetall(self._session_key(session_id))
+        if not raw_data:
+            return None
+        data = {self._decode(k): self._decode(v) for k, v in raw_data.items()}
+        expires_at = float(data.get("expires_at_epoch", "0"))
+        if expires_at <= time.time():
+            return None
+        return MirrorSession(
+            session_id=data["session_id"],
+            ip=data["ip"],
+            username=data["username"],
+            user_agent=data.get("user_agent", ""),
+            capture_reason=data.get("capture_reason", ""),
+            created_at=data.get("created_at", ""),
+            last_seen_at=data.get("last_seen_at", ""),
+            expires_at_epoch=expires_at,
+            actions_count=int(data.get("actions_count", "0")),
+            canary_triggers=int(data.get("canary_triggers", "0")),
+        )
 
     def touch_mirror_session(self, session_id: str, canary_triggered: bool = False) -> None:
         session_key = self._session_key(session_id)

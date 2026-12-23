@@ -38,6 +38,10 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-schrodinger}
       CANARY_TTL_SECONDS: ${CANARY_TTL_SECONDS:-86400}
+      TARPIT_ENABLED: ${TARPIT_ENABLED:-true}
+      TARPIT_BASE_DELAY_SECONDS: ${TARPIT_BASE_DELAY_SECONDS:-0.2}
+      TARPIT_STEP_SECONDS: ${TARPIT_STEP_SECONDS:-0.3}
+      TARPIT_MAX_DELAY_SECONDS: ${TARPIT_MAX_DELAY_SECONDS:-5.0}
       FORENSICS_LOG_PATH: /app/logs/forensics.jsonl
     volumes:
       - ./logs:/app/logs

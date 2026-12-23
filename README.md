@@ -51,12 +51,16 @@ flowchart TD
     REAL_JWT --> REAL_DASH["/dashboard (Universo Real)<br/>Dados operacionais legítimos"]
 
     MIRROR_JWT --> MIRROR_DASH["/dashboard (Universo Espelho)<br/>Dados sintéticos Faker (seed = session_id)"]
+    MIRROR_JWT --> TARPIT["Tarpit Progressivo (tarpit.py)<br/>Atraso assíncrono crescente por ação"]
+    TARPIT --> TRAPS["Rotas Armadilha (traps.py)<br/>/.env · /.git/config · /api/v1/export · /api/v1/secrets"]
     MIRROR_DASH --> CANARY["Canary Tokens (/canary/{token_id})<br/>backup_clientes_2026.csv / credenciais_aws.txt"]
+    TRAPS --> CANARY
     CANARY <--> STATE
 
     FAIL --> LOG["Logger Forense (forensics.py)<br/>logs/forensics.jsonl (UTC)"]
     MIRROR_JWT --> LOG
     MIRROR_DASH --> LOG
+    TRAPS -->|"HIGH: TRAP_ENDPOINT_TRIGGERED"| LOG
     CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
 
     LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas & alertas em tempo real"]
@@ -99,23 +103,26 @@ schrodinger-auth/
 │   ├── main.py              # App factory FastAPI, /health e middleware forense do Universo Espelho
 │   ├── config.py            # Carregamento seguro de variáveis de ambiente (.env)
 │   ├── state.py             # StateStore plugável (InMemoryStateStore e RedisStateStore multi-worker)
+│   ├── tarpit.py            # Tarpit progressivo assíncrono para sessões Mirror
 │   ├── auth.py              # Emissão/validação JWT dual (real vs mirror) em tempo constante
 │   ├── detector.py          # Detecção sliding-window por IP/usuário e User-Agents suspeitos
-│   ├── deception.py         # Universo sintético determinístico (Faker) e registro de Canaries
+│   ├── deception.py         # Universo sintético determinístico (Faker), iscas e registro de Canaries
 │   ├── forensics.py         # Logger JSONL thread-safe com sanitização de segredos
 │   └── routes/
 │       ├── login.py         # Autenticação e desvio silencioso para o Universo Espelho
 │       ├── dashboard.py     # Renderização unificada do painel (Real ou Espelho)
 │       ├── canary.py        # Endpoint armadilha de exfiltração (/canary/{token_id})
+│       ├── traps.py         # Rotas armadilha extras (/.env, /.git/config, /api/v1/export, /api/v1/secrets)
 │       └── blueteam.py      # Console SOC e API JSON de monitoramento em tempo real
 ├── templates/
 │   ├── login.html           # Portal SSO corporativo
 │   ├── dashboard.html       # Console administrativo (compartilhado entre Real e Mirror)
 │   └── blueteam.html        # Painel SOC Blue Team com auto-refresh
 ├── tests/
-│   ├── test_auth_flow.py    # Testes de login legítimo, brute-force, UA suspeito e isolamento
-│   ├── test_canary.py       # Testes de geração determinística e disparo de Canary Tokens
-│   └── test_redis_store.py  # Testes de RedisStateStore, compartilhamento multi-worker e /health
+│   ├── test_auth_flow.py            # Testes de login legítimo, brute-force, UA suspeito e isolamento
+│   ├── test_canary.py               # Testes de geração determinística e disparo de Canary Tokens
+│   ├── test_redis_store.py          # Testes de RedisStateStore, compartilhamento multi-worker e /health
+│   └── test_advanced_deception.py   # Testes de Tarpit progressivo e rotas armadilha extras
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
 ├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
 ├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
@@ -183,7 +190,7 @@ docker compose up --build -d
   `http://127.0.0.1:8000/blueteam?token=change-me-soc-token`
 - Os logs forenses são persistidos no host em `./logs/forensics.jsonl`.
 
-#### Variáveis de Ambiente de Persistência (`v0.2.0`)
+#### Variáveis de Ambiente de Persistência e Deception Avançada (`v0.2.0` / `v0.3.0`)
 
 | Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
@@ -191,6 +198,10 @@ docker compose up --build -d
 | `REDIS_URL` | `redis://localhost:6379/0` | URL de conexão Redis usada quando `STATE_BACKEND=redis`. |
 | `REDIS_KEY_PREFIX` | `schrodinger` | Prefixo de namespace para chaves gravadas no Redis. |
 | `CANARY_TTL_SECONDS` | `86400` | Tempo de retenção (em segundos) dos registros de Canary Tokens no `StateStore`. |
+| `TARPIT_ENABLED` | `true` | Habilita atraso progressivo assíncrono para sessões `mirror` (zero impacto em sessões `real`). |
+| `TARPIT_BASE_DELAY_SECONDS` | `0.2` | Atraso inicial (em segundos) na primeira ação de uma sessão `mirror`. |
+| `TARPIT_STEP_SECONDS` | `0.3` | Incremento de atraso (em segundos) a cada nova ação da sessão `mirror`. |
+| `TARPIT_MAX_DELAY_SECONDS` | `5.0` | Limite máximo de atraso (em segundos) aplicado pelo Tarpit. |
 
 ---
 
@@ -235,7 +246,7 @@ pytest -v
 
 - [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam` e suíte `pytest`.
 - [x] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
-- [ ] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
+- [x] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
 - [ ] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
 - [ ] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`.
 

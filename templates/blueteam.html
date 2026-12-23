@@ -152,7 +152,7 @@
                 <div class="soc-sub">Telemetria Forense do Universo Espelho (Auto-Refresh: 8s)</div>
             </div>
         </div>
-        <div class="soc-sub">Fonte: logs/forensics.jsonl</div>
+        <div class="soc-sub">Backend: {{ telemetry.state_backend }} | Tarpit: {{ "Ativo" if telemetry.tarpit_enabled else "Inativo" }}</div>
     </header>
 
     <main class="container">
@@ -164,6 +164,10 @@
             <div class="stat-box critical">
                 <span>Alertas Críticos (Canary Tokens)</span>
                 <strong>{{ telemetry.canary_alerts_count }}</strong>
+            </div>
+            <div class="stat-box">
+                <span>Rotas Armadilha Acionadas</span>
+                <strong>{{ telemetry.trap_triggers_count }}</strong>
             </div>
             <div class="stat-box">
                 <span>Capturas Totais no Honeypot</span>

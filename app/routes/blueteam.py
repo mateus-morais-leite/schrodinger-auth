@@ -52,13 +52,16 @@ def _collect_telemetry(request: Request) -> dict:
     events = forensics.read_events(limit=150)
 
     canary_alerts = sum(1 for e in events if e.get("event_type") == "CANARY_TRIGGERED")
+    trap_triggers = sum(1 for e in events if e.get("event_type") == "TRAP_ENDPOINT_TRIGGERED")
     captures_total = sum(1 for e in events if e.get("event_type") == "MIRROR_CAPTURED")
     failed_logins = sum(1 for e in events if e.get("event_type") == "LOGIN_FAILED")
 
     return {
         "state_backend": detector.store.backend_name,
+        "tarpit_enabled": request.app.state.settings.tarpit_enabled,
         "active_sessions_count": len(active_sessions),
         "canary_alerts_count": canary_alerts,
+        "trap_triggers_count": trap_triggers,
         "captures_total_count": captures_total,
         "failed_logins_count": failed_logins,
         "active_sessions": active_sessions,

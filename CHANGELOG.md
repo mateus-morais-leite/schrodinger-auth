@@ -8,8 +8,17 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [Unreleased]
 
 ### Planned
-- Tarpit com atraso progressivo para sessões `mirror` e rotas armadilha adicionais (`/api/v1/export`, `/.env`)
 - Webhooks em tempo real para Discord/Slack/Telegram e exportação SIEM (CEF / Elastic ECS)
+- *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`
+
+## [0.3.0] - 2026-12-23
+
+### Added
+- **Tarpit Progressivo Assíncrono (`app/tarpit.py`, `app/main.py`):** Atraso linear crescente e limitado (`TARPIT_BASE_DELAY_SECONDS`, `TARPIT_STEP_SECONDS`, `TARPIT_MAX_DELAY_SECONDS`, `TARPIT_ENABLED`) aplicado exclusivamente a sessões `mirror`, sem afetar usuários legítimos (`real`), `/health` ou `/blueteam`.
+- **Rotas Armadilha Extras (`app/routes/traps.py`, `app/deception.py`):** Endpoints isca `/.env`, `/.env.production`, `/.git/config`, `/api/v1/export` (JSON e CSV) e `/api/v1/secrets` servindo artefatos sintéticos determinísticos com **Canary Tokens ativos embutidos** e registrando eventos `TRAP_ENDPOINT_TRIGGERED`.
+- **Consulta de Sessão no `StateStore` (`get_mirror_session`):** Adicionado suporte a leitura direta de `MirrorSession` em `InMemoryStateStore` e `RedisStateStore` para cálculo de atraso progressivo do Tarpit em ambientes multi-worker.
+- **Telemetria SOC Aprimorada (`app/routes/blueteam.py`, `templates/blueteam.html`):** Contador `trap_triggers_count`, indicador `tarpit_enabled` e exibição do backend de estado ativo no console `/blueteam`.
+- **Suíte de Testes de Deception Avançada (`tests/test_advanced_deception.py`):** Cobertura da curva do Tarpit, isolamento de atraso entre sessões `real` vs `mirror`, rotas armadilha e disparo encadeado de Canary Tokens embutidos.
 
 ## [0.2.0] - 2026-12-23
 
