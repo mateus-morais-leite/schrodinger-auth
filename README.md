@@ -40,6 +40,7 @@ O **Schrödinger-Auth** adota a filosofia de **Active Cyber Deception**:
 ```mermaid
 flowchart TD
     REQ["Requisição HTTP (POST /login)"] --> DET["Motor de Detecção (detector.py)<br/>Sliding-Window por IP/Usuário & User-Agent"]
+    DET <--> STATE["StateStore (state.py)<br/>In-Memory ou Redis Multi-Worker"]
 
     DET -->|"Tráfego Limpo"| CHECK{"Credenciais Válidas?<br/>(tempo constante)"}
     DET -->|"Falhas >= Limite ou UA Ofensivo"| MIRROR_JWT["Emite JWT Mirror (302)<br/>universe: mirror + session_id"]
@@ -51,6 +52,7 @@ flowchart TD
 
     MIRROR_JWT --> MIRROR_DASH["/dashboard (Universo Espelho)<br/>Dados sintéticos Faker (seed = session_id)"]
     MIRROR_DASH --> CANARY["Canary Tokens (/canary/{token_id})<br/>backup_clientes_2026.csv / credenciais_aws.txt"]
+    CANARY <--> STATE
 
     FAIL --> LOG["Logger Forense (forensics.py)<br/>logs/forensics.jsonl (UTC)"]
     MIRROR_JWT --> LOG
@@ -58,6 +60,7 @@ flowchart TD
     CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
 
     LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas & alertas em tempo real"]
+    STATE --> SOC
 ```
 
 ---
@@ -81,8 +84,9 @@ flowchart TD
 - **PyJWT** (assinatura e verificação `HS256` via `SECRET_KEY`)
 - **Faker (`pt_BR`)** (geração determinística por sessão de dados corporativos sintéticos)
 - **Jinja2 + HTML5/CSS3** (interfaces minimalistas para SSO, Console Cloud e SOC Blue Team)
-- **JSONL Estruturado (`logs/forensics.jsonl`)** + `StateStore` abstrato pronto para substituição por **Redis**
-- **Pytest + HTTPX** (suíte automatizada cobrindo fluxos reais, brute-force, decepção e canaries)
+- **JSONL Estruturado (`logs/forensics.jsonl`)** + `StateStore` plugável (**In-Memory** ou **Redis** para suporte multi-worker)
+- **Docker + Docker Compose** (imagem Python slim não-root com *healthcheck* + Redis 7 AOF)
+- **Pytest + HTTPX + FakeRedis** (suíte automatizada cobrindo fluxos reais, brute-force, decepção, canaries e multi-worker Redis)
 
 ---
 
@@ -92,8 +96,9 @@ flowchart TD
 schrodinger-auth/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py              # App factory FastAPI e middleware forense do Universo Espelho
+│   ├── main.py              # App factory FastAPI, /health e middleware forense do Universo Espelho
 │   ├── config.py            # Carregamento seguro de variáveis de ambiente (.env)
+│   ├── state.py             # StateStore plugável (InMemoryStateStore e RedisStateStore multi-worker)
 │   ├── auth.py              # Emissão/validação JWT dual (real vs mirror) em tempo constante
 │   ├── detector.py          # Detecção sliding-window por IP/usuário e User-Agents suspeitos
 │   ├── deception.py         # Universo sintético determinístico (Faker) e registro de Canaries
@@ -109,8 +114,12 @@ schrodinger-auth/
 │   └── blueteam.html        # Painel SOC Blue Team com auto-refresh
 ├── tests/
 │   ├── test_auth_flow.py    # Testes de login legítimo, brute-force, UA suspeito e isolamento
-│   └── test_canary.py       # Testes de geração determinística e disparo de Canary Tokens
+│   ├── test_canary.py       # Testes de geração determinística e disparo de Canary Tokens
+│   └── test_redis_store.py  # Testes de RedisStateStore, compartilhamento multi-worker e /health
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
+├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
+├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
+├── .dockerignore
 ├── CHANGELOG.md
 ├── .env.example
 ├── .gitignore
@@ -158,6 +167,30 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 Acesse no navegador:
 - **Portal de Login:** `http://127.0.0.1:8000/login`
 - **Console SOC Blue Team:** `http://127.0.0.1:8000/blueteam`
+- **Healthcheck:** `http://127.0.0.1:8000/health`
+
+### 4. Executando com Docker Compose + Redis (Multi-Worker)
+
+Para subir o gateway com múltiplos workers Uvicorn compartilhando estado (falhas de login, sessões `mirror` e Canary Tokens) via **Redis 7**:
+
+```bash
+docker compose up --build -d
+```
+
+- O serviço sobe em `http://127.0.0.1:8000` com `STATE_BACKEND=redis` e 2 workers Uvicorn.
+- O endpoint `GET /health` valida a conectividade com o backend de estado (`memory` ou `redis`), retornando `200 OK` (`{"status": "ok", "version": "0.2.0", "state_backend": "redis"}`) ou `503 Service Unavailable` caso o Redis esteja indisponível.
+- Em ambiente Docker, o console Blue Team usa `BLUETEAM_TOKEN` (padrão `change-me-soc-token`, personalizável no `.env`):
+  `http://127.0.0.1:8000/blueteam?token=change-me-soc-token`
+- Os logs forenses são persistidos no host em `./logs/forensics.jsonl`.
+
+#### Variáveis de Ambiente de Persistência (`v0.2.0`)
+
+| Variável | Padrão | Descrição |
+| :--- | :--- | :--- |
+| `STATE_BACKEND` | `memory` | Backend de estado: `memory` (dev local) ou `redis` (multi-worker/Docker). |
+| `REDIS_URL` | `redis://localhost:6379/0` | URL de conexão Redis usada quando `STATE_BACKEND=redis`. |
+| `REDIS_KEY_PREFIX` | `schrodinger` | Prefixo de namespace para chaves gravadas no Redis. |
+| `CANARY_TTL_SECONDS` | `86400` | Tempo de retenção (em segundos) dos registros de Canary Tokens no `StateStore`. |
 
 ---
 
@@ -201,7 +234,7 @@ pytest -v
 ## Roadmap
 
 - [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam` e suíte `pytest`.
-- [ ] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
+- [x] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
 - [ ] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
 - [ ] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
 - [ ] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`.

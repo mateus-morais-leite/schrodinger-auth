@@ -1,0 +1,47 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: schrodinger-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  schrodinger-auth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: schrodinger-auth
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      # Shared secret across all Uvicorn workers (override in .env for production)
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production-use-a-64-char-random-hex-secret-key-2026}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
+      MAX_FAILED_ATTEMPTS: ${MAX_FAILED_ATTEMPTS:-3}
+      DETECTION_WINDOW_SECONDS: ${DETECTION_WINDOW_SECONDS:-300}
+      SUSPICIOUS_USER_AGENTS: ${SUSPICIOUS_USER_AGENTS:-sqlmap,hydra,nikto,gobuster,dirbuster,wfuzz,nmap,masscan,curl}
+      BLUETEAM_TOKEN: ${BLUETEAM_TOKEN:-change-me-soc-token}
+      BLUETEAM_LOCAL_ONLY: ${BLUETEAM_LOCAL_ONLY:-true}
+      STATE_BACKEND: ${STATE_BACKEND:-redis}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-schrodinger}
+      CANARY_TTL_SECONDS: ${CANARY_TTL_SECONDS:-86400}
+      FORENSICS_LOG_PATH: /app/logs/forensics.jsonl
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  redis_data:

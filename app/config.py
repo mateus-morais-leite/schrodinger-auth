@@ -57,6 +57,11 @@ class Settings:
     blueteam_token: str = ""
     blueteam_local_only: bool = True
 
+    state_backend: str = "memory"
+    redis_url: str = "redis://localhost:6379/0"
+    redis_key_prefix: str = "schrodinger"
+    canary_ttl_seconds: int = 86400
+
     forensics_log_path: Path = BASE_DIR / "logs" / "forensics.jsonl"
 
 
@@ -92,5 +97,9 @@ def load_settings() -> Settings:
         ),
         blueteam_token=os.getenv("BLUETEAM_TOKEN", ""),
         blueteam_local_only=_parse_bool(os.getenv("BLUETEAM_LOCAL_ONLY"), default=True),
+        state_backend=os.getenv("STATE_BACKEND", "memory").strip().lower(),
+        redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
+        redis_key_prefix=os.getenv("REDIS_KEY_PREFIX", "schrodinger"),
+        canary_ttl_seconds=int(os.getenv("CANARY_TTL_SECONDS", "86400")),
         forensics_log_path=log_path,
     )

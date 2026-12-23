@@ -56,6 +56,7 @@ def _collect_telemetry(request: Request) -> dict:
     failed_logins = sum(1 for e in events if e.get("event_type") == "LOGIN_FAILED")
 
     return {
+        "state_backend": detector.store.backend_name,
         "active_sessions_count": len(active_sessions),
         "canary_alerts_count": canary_alerts,
         "captures_total_count": captures_total,

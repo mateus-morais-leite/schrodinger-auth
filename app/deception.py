@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import threading
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from faker import Faker
 
 from app.config import Settings
+from app.state import InMemoryStateStore, StateStore
 
 
 @dataclass(slots=True)
@@ -33,10 +33,9 @@ class CanaryTokenRecord:
 class DeceptionEngine:
     """Generates session-deterministic honeypot data and manages Canary Tokens."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, store: StateStore | None = None) -> None:
         self.settings = settings
-        self._lock = threading.Lock()
-        self._canaries: dict[str, CanaryTokenRecord] = {}
+        self.store: StateStore = store or InMemoryStateStore()
 
     @staticmethod
     def _seed_from_session(session_id: str) -> int:
@@ -53,8 +52,10 @@ class DeceptionEngine:
 
     def get_canary(self, token_id: str) -> CanaryTokenRecord | None:
         """Look up a previously generated Canary Token by ID."""
-        with self._lock:
-            return self._canaries.get(token_id)
+        payload = self.store.get_canary(token_id)
+        if payload is None:
+            return None
+        return CanaryTokenRecord(**payload)
 
     def _register_session_canaries(
         self,
@@ -142,9 +143,9 @@ class DeceptionEngine:
             ),
         ]
 
-        with self._lock:
-            for record in records:
-                self._canaries[record.token_id] = record
+        ttl = max(self.settings.jwt_ttl_seconds, self.settings.canary_ttl_seconds)
+        for record in records:
+            self.store.save_canary(record.token_id, asdict(record), ttl_seconds=ttl)
 
         return records
 

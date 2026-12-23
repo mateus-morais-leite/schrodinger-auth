@@ -8,9 +8,17 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [Unreleased]
 
 ### Planned
-- Containerização com `Dockerfile` e `docker-compose.yml`
-- Backend de estado distribuído (`RedisStateStore`)
-- Tarpit com atraso progressivo e rotas armadilha adicionais
+- Tarpit com atraso progressivo para sessões `mirror` e rotas armadilha adicionais (`/api/v1/export`, `/.env`)
+- Webhooks em tempo real para Discord/Slack/Telegram e exportação SIEM (CEF / Elastic ECS)
+
+## [0.2.0] - 2026-12-23
+
+### Added
+- **Persistência Distribuída com Redis (`app/state.py`):** Implementação de `RedisStateStore` (usando *Sorted Sets*, *Hashes* e *TTLs*) para compartilhar janelas de brute-force, sessões `mirror` ativas e registros de Canary Tokens entre múltiplos workers.
+- **Factory de Backend de Estado (`build_state_store`):** Seleção via variáveis de ambiente (`STATE_BACKEND=memory|redis`, `REDIS_URL`, `REDIS_KEY_PREFIX`, `CANARY_TTL_SECONDS`) com injeção limpa no `AnomalyDetector` e `DeceptionEngine`.
+- **Containerização & Orquestração (`Dockerfile`, `.dockerignore`, `docker-compose.yml`):** Imagem `python:3.12-slim` executando como usuário não-root com Uvicorn multi-worker, *healthcheck* integrado e stack Docker Compose com `redis:7-alpine` (AOF persistente).
+- **Endpoint `/health`:** Sonda de *liveness/readiness* reportando status, versão e backend de estado ativo (`memory` ou `redis`), além de exposição de `state_backend` em `/blueteam/api/telemetry`.
+- **Testes de Redis & Multi-Worker (`tests/test_redis_store.py`):** Validação com `fakeredis` cobrindo janela deslizante, expiração de sessões, compartilhamento de estado/canaries entre instâncias distintas e `/health`.
 
 ## [0.1.0] - 2026-12-22
 
