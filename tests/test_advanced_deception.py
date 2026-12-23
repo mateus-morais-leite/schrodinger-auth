@@ -15,17 +15,17 @@ from app.tarpit import compute_tarpit_delay
 
 
 def _make_settings(tmp_path: Path, **overrides) -> Settings:
-    defaults = dict(
-        secret_key="v030-deception-test-secret-key-at-least-32-bytes-long",
-        max_failed_attempts=3,
-        detection_window_seconds=300,
-        suspicious_user_agents=("sqlmap", "hydra", "curl"),
-        tarpit_enabled=True,
-        tarpit_base_delay_seconds=0.25,
-        tarpit_step_seconds=0.5,
-        tarpit_max_delay_seconds=1.5,
-        forensics_log_path=tmp_path / "advanced_deception.jsonl",
-    )
+    defaults = {
+        "secret_key": "v030-deception-test-secret-key-at-least-32-bytes-long",
+        "max_failed_attempts": 3,
+        "detection_window_seconds": 300,
+        "suspicious_user_agents": ("sqlmap", "hydra", "curl"),
+        "tarpit_enabled": True,
+        "tarpit_base_delay_seconds": 0.25,
+        "tarpit_step_seconds": 0.5,
+        "tarpit_max_delay_seconds": 1.5,
+        "forensics_log_path": tmp_path / "advanced_deception.jsonl",
+    }
     defaults.update(overrides)
     return Settings(**defaults)
 

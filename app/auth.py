@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -32,7 +32,7 @@ def create_access_token(
 
     Returns a tuple of (encoded_jwt, session_id).
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=settings.jwt_ttl_seconds)
 
     payload: dict[str, Any] = {

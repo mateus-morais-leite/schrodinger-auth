@@ -7,6 +7,17 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-23
+
+### Added
+- **Script de Simulação Local (`scripts/simulate_attack.py`):** CLI automatizado usando `httpx` (com `--url` configurável) para executar em segundos o fluxo completo de demonstração (login real, brute-force até captura `mirror`, sondagem de `/.env` e `/api/v1/secrets`, e disparo de Canary Token embutido).
+- **Linter & SAST no CI (`.github/workflows/ci.yml`, `requirements.txt`):** Integrados `ruff check app tests scripts` e `bandit -r app -ll` no pipeline GitHub Actions antes da execução da suíte `pytest`.
+
+### Changed
+- **Zero Warnings nos Testes:** Adicionado `httpx2` ao `requirements.txt`, eliminando o `StarletteDeprecationWarning` no `TestClient` (execução limpa com 0 warnings).
+- **Hardening de Hashing nas Iscas (`app/deception.py`):** Substituídas chamadas `hashlib.sha1` e `hashlib.md5` por `hashlib.sha256` (resolvendo 100% dos apontamentos `B324` do Bandit sem necessidade de `# nosec`).
+- **Qualidade de Código (`ruff`):** Padronização de imports, `datetime.UTC`, literais de dicionário e tratamento explícito de exceções em todo o projeto.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

@@ -13,7 +13,12 @@ from fastapi.testclient import TestClient
 from app.auth import decode_access_token
 from app.config import Settings
 from app.main import create_app
-from app.state import InMemoryStateStore, MirrorSession, RedisStateStore, build_state_store
+from app.state import (
+    InMemoryStateStore,
+    MirrorSession,
+    RedisStateStore,
+    build_state_store,
+)
 
 
 def _make_redis_store() -> tuple[fakeredis.FakeServer, RedisStateStore]:

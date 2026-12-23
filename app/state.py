@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from app.config import Settings
@@ -139,7 +139,7 @@ class InMemoryStateStore:
             return session
 
     def touch_mirror_session(self, session_id: str, canary_triggered: bool = False) -> None:
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         with self._lock:
             session = self._mirror_sessions.get(session_id)
             if session is not None:
@@ -315,7 +315,7 @@ class RedisStateStore:
         if not self._client.exists(session_key):
             return
 
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         pipe = self._client.pipeline()
         pipe.hset(session_key, "last_seen_at", now_iso)
         pipe.hincrby(session_key, "actions_count", 1)
@@ -386,7 +386,7 @@ class RedisStateStore:
     def ping(self) -> bool:
         try:
             return bool(self._client.ping())
-        except Exception:
+        except Exception:  # noqa: BLE001
             return False
 
 

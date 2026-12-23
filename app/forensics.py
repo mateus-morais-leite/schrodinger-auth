@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import Request
+
+logger = logging.getLogger("schrodinger.forensics")
 
 Severity = Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
 
@@ -81,7 +85,7 @@ class ForensicsLogger:
         """Serialize and append a forensic telemetry record to forensics.jsonl."""
         record: dict[str, Any] = {
             "event_id": str(uuid4()),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "severity": severity,
             "event_type": event_type,
             "universe": universe,
@@ -105,9 +109,9 @@ class ForensicsLogger:
         if self._on_event is not None:
             try:
                 self._on_event(record)
-            except Exception:
+            except Exception as exc:  # noqa: BLE001
                 # Alert hooks must never disrupt forensic logging or HTTP responses
-                pass
+                logger.warning("Forensics on_event hook failed: %s", type(exc).__name__)
 
         return record
 

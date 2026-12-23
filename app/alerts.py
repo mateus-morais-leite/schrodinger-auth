@@ -226,7 +226,7 @@ class AlertDispatcher:
                 return channel, True
             logger.warning("Alert webhook '%s' returned HTTP %s", channel, response.status_code)
             return channel, False
-        except Exception as exc:
+        except (httpx.HTTPError, OSError) as exc:
             # Never log raw webhook URL/token to prevent secret leakage
             logger.warning("Alert webhook '%s' delivery failed: %s", channel, type(exc).__name__)
             return channel, False

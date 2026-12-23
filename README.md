@@ -1,7 +1,7 @@
 # Schrödinger-Auth — Active Cyber Deception Gateway
 
 [![CI](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.0-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
+[![Release](https://img.shields.io/badge/release-v1.0.1-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
@@ -137,6 +137,8 @@ schrodinger-auth/
 │       └── ci.yml           # Pipeline GitHub Actions (Python 3.11/3.12 + gate >= 80% cov)
 ├── docs/
 │   └── THREAT_MODEL.md      # Modelo de ameaças STRIDE, limitações e checklist de produção
+├── scripts/
+│   └── simulate_attack.py   # Script CLI automatizado para demo local (real + mirror + traps + canary)
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
 ├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
 ├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
@@ -246,6 +248,16 @@ Exportação SIEM e métricas visuais autenticadas no console Blue Team:
 
 ## Passo a Passo: Simulando um Ataque
 
+### Quickstart Automatizado (1 Comando)
+
+Com o servidor rodando em `http://127.0.0.1:8000`, execute o simulador automatizado que percorre login legítimo (`real`), brute-force até a captura no Universo Espelho (`mirror`), sondagem de rotas armadilha (`/.env`, `/api/v1/secrets`) e disparo de Canary Token:
+
+```bash
+python scripts/simulate_attack.py --url http://127.0.0.1:8000
+```
+
+Em seguida, abra `http://127.0.0.1:8000/blueteam` para visualizar sessões ativas, alertas críticos e gráficos SVG em tempo real.
+
 ### Cenário 1 — Acesso Legítimo (Universo Real)
 1. Acesse `http://127.0.0.1:8000/login`.
 2. Entre com `admin` / `Admin@2026` (configurável no `.env`).
@@ -273,10 +285,12 @@ Em seguida, baixe uma das iscas no painel espelho (ou clique em `backup_clientes
 
 ---
 
-## Executando os Testes Automatizados
+## Executando os Testes, Linter e SAST
 
 ```bash
-pytest -v --cov=app --cov-report=term-missing
+ruff check app tests scripts
+bandit -r app -ll
+pytest -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
 
 ---

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.config import Settings
 from app.state import (
@@ -115,7 +115,7 @@ class AnomalyDetector:
     ) -> MirrorSession:
         """Register a newly captured attacker session."""
         now_epoch = time.time()
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         session = MirrorSession(
             session_id=session_id,
             ip=ip,

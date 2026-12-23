@@ -5,7 +5,7 @@ from __future__ import annotations
 import secrets
 from collections import Counter
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
@@ -80,9 +80,9 @@ def compute_soc_metrics(
     now_utc: datetime | None = None,
 ) -> dict[str, Any]:
     """Aggregate forensic events and active sessions into SOC dashboard metrics."""
-    reference = now_utc or datetime.now(timezone.utc)
+    reference = now_utc or datetime.now(UTC)
     if reference.tzinfo is None:
-        reference = reference.replace(tzinfo=timezone.utc)
+        reference = reference.replace(tzinfo=UTC)
     current_hour = reference.replace(minute=0, second=0, microsecond=0)
 
     hour_buckets: dict[str, int] = {}
@@ -114,10 +114,10 @@ def compute_soc_metrics(
         raw_ts = str(ev.get("timestamp", ""))
         if raw_ts:
             try:
-                parsed = datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+                parsed = datetime.fromisoformat(raw_ts)
                 if parsed.tzinfo is None:
-                    parsed = parsed.replace(tzinfo=timezone.utc)
-                bucket_key = parsed.astimezone(timezone.utc).replace(
+                    parsed = parsed.replace(tzinfo=UTC)
+                bucket_key = parsed.astimezone(UTC).replace(
                     minute=0, second=0, microsecond=0
                 ).isoformat()
                 if bucket_key in hour_buckets:

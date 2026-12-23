@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import fakeredis
@@ -17,13 +17,13 @@ from app.state import RedisStateStore
 
 
 def _make_settings(tmp_path: Path, **overrides) -> Settings:
-    defaults = dict(
-        secret_key="v100-hardening-metrics-test-secret-key-32-bytes-min",
-        cookie_secure=False,
-        tarpit_enabled=False,
-        alerts_enabled=False,
-        forensics_log_path=tmp_path / "hardening.jsonl",
-    )
+    defaults = {
+        "secret_key": "v100-hardening-metrics-test-secret-key-32-bytes-min",
+        "cookie_secure": False,
+        "tarpit_enabled": False,
+        "alerts_enabled": False,
+        "forensics_log_path": tmp_path / "hardening.jsonl",
+    }
     defaults.update(overrides)
     return Settings(**defaults)
 
@@ -122,7 +122,7 @@ def test_forensics_redacts_sensitive_query_params_and_strips_crlf(tmp_path: Path
 
 def test_compute_soc_metrics_and_blueteam_api_and_svg_charts(tmp_path: Path) -> None:
     """/blueteam/api/metrics returns 24h buckets, top IPs, event distribution, and tarpit average."""
-    now = datetime(2026, 12, 23, 15, 30, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 23, 15, 30, tzinfo=UTC)
     sample_events = [
         {
             "timestamp": (now - timedelta(hours=1)).isoformat(),

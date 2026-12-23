@@ -9,7 +9,6 @@ import re
 from pathlib import Path
 
 import httpx
-import pytest
 from fastapi.testclient import TestClient
 
 from app.alerts import (
@@ -50,19 +49,19 @@ def _sample_event(**overrides) -> dict:
 
 
 def _alert_settings(tmp_path: Path, **overrides) -> Settings:
-    defaults = dict(
-        secret_key="v040-alerts-siem-test-secret-key-32-bytes-minimum",
-        alerts_enabled=True,
-        alert_min_severity="HIGH",
-        alert_timeout_seconds=1.5,
-        alert_dedup_seconds=30,
-        discord_webhook_url="https://discord.example.test/api/webhooks/1/tok",
-        slack_webhook_url="https://hooks.slack.example.test/services/T/B/X",
-        telegram_bot_token="123456:TEST_BOT_TOKEN",
-        telegram_chat_id="-100999888777",
-        tarpit_enabled=False,
-        forensics_log_path=tmp_path / "soc_v040.jsonl",
-    )
+    defaults = {
+        "secret_key": "v040-alerts-siem-test-secret-key-32-bytes-minimum",
+        "alerts_enabled": True,
+        "alert_min_severity": "HIGH",
+        "alert_timeout_seconds": 1.5,
+        "alert_dedup_seconds": 30,
+        "discord_webhook_url": "https://discord.example.test/api/webhooks/1/tok",
+        "slack_webhook_url": "https://hooks.slack.example.test/services/T/B/X",
+        "telegram_bot_token": "123456:TEST_BOT_TOKEN",
+        "telegram_chat_id": "-100999888777",
+        "tarpit_enabled": False,
+        "forensics_log_path": tmp_path / "soc_v040.jsonl",
+    }
     defaults.update(overrides)
     return Settings(**defaults)
 

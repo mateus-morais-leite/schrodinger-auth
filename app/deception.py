@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from faker import Faker
@@ -45,7 +45,7 @@ class DeceptionEngine:
     def _derive_token_id(self, session_id: str, artifact_slug: str) -> str:
         mac = hmac.new(
             self.settings.secret_key.encode("utf-8"),
-            f"canary:{session_id}:{artifact_slug}".encode("utf-8"),
+            f"canary:{session_id}:{artifact_slug}".encode(),
             hashlib.sha256,
         ).hexdigest()
         return mac[:24]
@@ -64,7 +64,7 @@ class DeceptionEngine:
         fake: Faker,
     ) -> list[CanaryTokenRecord]:
         """Deterministically create and register Canary Token files for a Mirror session."""
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
 
         # 1. Customer CSV backup lure
         csv_token_id = self._derive_token_id(session_id, "backup_clientes_2026")
@@ -81,8 +81,8 @@ class DeceptionEngine:
 
         # 2. AWS credentials lure
         aws_token_id = self._derive_token_id(session_id, "credenciais_aws")
-        aws_key_suffix = hashlib.sha1(f"aws:{session_id}".encode("utf-8")).hexdigest()[:16].upper()
-        aws_secret = hashlib.sha256(f"aws-secret:{session_id}".encode("utf-8")).hexdigest()[:40]
+        aws_key_suffix = hashlib.sha256(f"aws:{session_id}".encode()).hexdigest()[:16].upper()
+        aws_secret = hashlib.sha256(f"aws-secret:{session_id}".encode()).hexdigest()[:40]
         aws_content = (
             "# PRODUCTION IAM CREDENTIALS - DO NOT SHARE\n"
             "[prod-sa-east-1-admin]\n"
@@ -95,8 +95,8 @@ class DeceptionEngine:
 
         # 3. Kubernetes / Database secrets dump lure
         env_token_id = self._derive_token_id(session_id, "prod_db_secrets")
-        db_pass = hashlib.md5(f"db:{session_id}".encode("utf-8")).hexdigest()[:20]
-        stripe_decoy = hashlib.sha256(f"pay:{session_id}".encode("utf-8")).hexdigest()[:32]
+        db_pass = hashlib.sha256(f"db:{session_id}".encode()).hexdigest()[:20]
+        stripe_decoy = hashlib.sha256(f"pay:{session_id}".encode()).hexdigest()[:32]
         env_content = (
             "# KUBERNETES NAMESPACE: finops-production\n"
             f"DATABASE_URL=postgresql://svc_finops:{db_pass}@10.24.8.15:5432/core_ledger_prod\n"
@@ -182,7 +182,7 @@ class DeceptionEngine:
             ("Internal Vault Master Sync", "vault:decrypt,secrets:export"),
         ]
         for service_name, scope in key_scopes:
-            raw_token = hashlib.sha256(f"{session_id}:{service_name}".encode("utf-8")).hexdigest()[:28]
+            raw_token = hashlib.sha256(f"{session_id}:{service_name}".encode()).hexdigest()[:28]
             api_keys.append(
                 {
                     "service": service_name,
@@ -294,7 +294,7 @@ class DeceptionEngine:
             description=description,
             media_type=media_type,
             content=content,
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
         )
         ttl = max(self.settings.jwt_ttl_seconds, self.settings.canary_ttl_seconds)
         self.store.save_canary(record.token_id, asdict(record), ttl_seconds=ttl)
@@ -302,10 +302,10 @@ class DeceptionEngine:
 
     def build_dotenv_lure(self, seed_key: str, username: str) -> tuple[str, str]:
         """Generate a deterministic fake .env file with an embedded Canary Token URL."""
-        db_pass = hashlib.sha256(f"dotenv-db:{seed_key}".encode("utf-8")).hexdigest()[:24]
-        jwt_decoy = hashlib.sha256(f"dotenv-jwt:{seed_key}".encode("utf-8")).hexdigest()[:48]
-        aws_key = hashlib.sha1(f"dotenv-aws:{seed_key}".encode("utf-8")).hexdigest()[:16].upper()
-        aws_secret = hashlib.sha256(f"dotenv-aws-sec:{seed_key}".encode("utf-8")).hexdigest()[:40]
+        db_pass = hashlib.sha256(f"dotenv-db:{seed_key}".encode()).hexdigest()[:24]
+        jwt_decoy = hashlib.sha256(f"dotenv-jwt:{seed_key}".encode()).hexdigest()[:48]
+        aws_key = hashlib.sha256(f"dotenv-aws:{seed_key}".encode()).hexdigest()[:16].upper()
+        aws_secret = hashlib.sha256(f"dotenv-aws-sec:{seed_key}".encode()).hexdigest()[:40]
         token_id = self._derive_token_id(seed_key, "trap_dotenv")
 
         content = (
@@ -333,7 +333,7 @@ class DeceptionEngine:
 
     def build_git_config_lure(self, seed_key: str, username: str) -> tuple[str, str]:
         """Generate a deterministic fake .git/config with an embedded Canary Token."""
-        git_pat = hashlib.sha256(f"git-pat:{seed_key}".encode("utf-8")).hexdigest()[:32]
+        git_pat = hashlib.sha256(f"git-pat:{seed_key}".encode()).hexdigest()[:32]
         token_id = self._derive_token_id(seed_key, "trap_git_config")
 
         content = (
@@ -420,8 +420,8 @@ class DeceptionEngine:
     def build_api_secrets_lure(self, seed_key: str, username: str) -> tuple[dict[str, Any], str]:
         """Generate a deterministic synthetic secrets dump for /api/v1/secrets."""
         token_id = self._derive_token_id(seed_key, "trap_api_secrets")
-        master_key = hashlib.sha256(f"vault-master:{seed_key}".encode("utf-8")).hexdigest()[:40]
-        signing_key = hashlib.sha256(f"vault-sign:{seed_key}".encode("utf-8")).hexdigest()[:32]
+        master_key = hashlib.sha256(f"vault-master:{seed_key}".encode()).hexdigest()[:40]
+        signing_key = hashlib.sha256(f"vault-sign:{seed_key}".encode()).hexdigest()[:32]
 
         self._register_single_canary(
             session_id=seed_key,

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from datetime import datetime
-from typing import Any, Iterable
+from typing import Any
 
 from app import __version__
 
@@ -45,7 +46,7 @@ def _iso_to_epoch_ms(timestamp_str: str) -> int | None:
     if not timestamp_str:
         return None
     try:
-        dt = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(timestamp_str)
         return int(dt.timestamp() * 1000)
     except ValueError:
         return None
