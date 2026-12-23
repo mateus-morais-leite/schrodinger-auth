@@ -99,6 +99,27 @@
         }
         .panel-header h2 { font-size: 0.95rem; }
         .panel-header small { color: var(--muted); font-size: 0.78rem; }
+        .export-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .btn-export {
+            display: inline-block;
+            padding: 0.3rem 0.65rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface-alt);
+            color: var(--cyan);
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            text-decoration: none;
+        }
+        .btn-export:hover {
+            border-color: var(--cyan);
+            background: rgba(56, 189, 248, 0.12);
+        }
         table {
             width: 100%;
             border-collapse: collapse;
@@ -152,7 +173,7 @@
                 <div class="soc-sub">Telemetria Forense do Universo Espelho (Auto-Refresh: 8s)</div>
             </div>
         </div>
-        <div class="soc-sub">Backend: {{ telemetry.state_backend }} | Tarpit: {{ "Ativo" if telemetry.tarpit_enabled else "Inativo" }}</div>
+        <div class="soc-sub">Backend: {{ telemetry.state_backend }} | Tarpit: {{ "Ativo" if telemetry.tarpit_enabled else "Inativo" }} | Alertas: {{ "Ativos" if telemetry.alerts_enabled else "Off" }}</div>
     </header>
 
     <main class="container">
@@ -218,8 +239,16 @@
 
         <section class="panel">
             <div class="panel-header">
-                <h2>Stream de Eventos Forenses em Tempo Real</h2>
-                <small>Últimos {{ telemetry.events | length }} registros</small>
+                <div>
+                    <h2>Stream de Eventos Forenses em Tempo Real</h2>
+                    <small>Últimos {{ telemetry.events | length }} registros</small>
+                </div>
+                <div class="export-actions">
+                    {% set tok_qs = "&token=" ~ token_param if token_param else "" %}
+                    <a class="btn-export" href="/blueteam/api/export?format=cef&limit=500{{ tok_qs }}">Exportar CEF</a>
+                    <a class="btn-export" href="/blueteam/api/export?format=ecs&limit=500{{ tok_qs }}">Exportar ECS</a>
+                    <a class="btn-export" href="/blueteam/api/export?format=jsonl&limit=500{{ tok_qs }}">Exportar JSONL</a>
+                </div>
             </div>
             {% if telemetry.events %}
             <table>

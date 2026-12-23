@@ -6,7 +6,7 @@ import json
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 from uuid import uuid4
 
 from fastapi import Request
@@ -40,8 +40,13 @@ def sanitize_headers(request: Request) -> dict[str, str]:
 class ForensicsLogger:
     """Thread-safe append-only JSONL forensic event recorder and reader."""
 
-    def __init__(self, log_path: Path) -> None:
+    def __init__(
+        self,
+        log_path: Path,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
+    ) -> None:
         self.log_path = log_path
+        self._on_event = on_event
         self._lock = threading.Lock()
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -79,6 +84,13 @@ class ForensicsLogger:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             with self.log_path.open("a", encoding="utf-8") as handle:
                 handle.write(serialized + "\n")
+
+        if self._on_event is not None:
+            try:
+                self._on_event(record)
+            except Exception:
+                # Alert hooks must never disrupt forensic logging or HTTP responses
+                pass
 
         return record
 

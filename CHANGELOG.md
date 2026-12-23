@@ -8,8 +8,17 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [Unreleased]
 
 ### Planned
-- Webhooks em tempo real para Discord/Slack/Telegram e exportação SIEM (CEF / Elastic ECS)
-- *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`
+- *Threat Model* documentado, security headers, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`
+
+## [0.4.0] - 2026-12-23
+
+### Added
+- **Alertas SOC em Tempo Real (`app/alerts.py`):** `AlertDispatcher` assíncrono e não-bloqueante compatível com **Discord** (embeds coloridos por severidade), **Slack** (blocos e anexos) e **Telegram** (`sendMessage` com escape HTML), com deduplicação por `(session_id, event_type)`, filtro por `ALERT_MIN_SEVERITY`, timeouts curtos e supressão segura de URLs/tokens em logs de erro.
+- **Exportação Compatível com SIEM (`app/siem.py`):** Formatadores puros para **ArcSight CEF:0** (com escape rigoroso contra Log Injection de `|`, `\`, `=` e CRLF), **Elastic Common Schema (ECS 8.11.0 NDJSON)** e **JSONL**.
+- **Endpoint de Exportação & Botões SOC (`app/routes/blueteam.py`, `templates/blueteam.html`):** Adicionado `GET /blueteam/api/export?format=cef|ecs|jsonl&limit=500` protegido pela autenticação do Blue Team, além de botões rápidos (`Exportar CEF`, `Exportar ECS`, `Exportar JSONL`) no console `/blueteam`.
+- **Integração Assíncrona de Telemetria (`app/forensics.py`, `app/main.py`):** Hook `on_event` resiliente no `ForensicsLogger` conectado ao `AlertDispatcher.dispatch_background`.
+- **Configuração de Alertas (`app/config.py`, `.env.example`, `docker-compose.yml`):** Variáveis `ALERTS_ENABLED`, `ALERT_MIN_SEVERITY`, `ALERT_TIMEOUT_SECONDS`, `ALERT_DEDUP_SECONDS`, `DISCORD_WEBHOOK_URL`, `SLACK_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+- **Testes de Webhooks e SIEM (`tests/test_alerts_and_siem.py`):** Validação com `httpx.MockTransport` cobrindo payloads, escape HTML, deduplicação, tolerância a timeouts/erros HTTP, escape CEF, schema ECS e exportação autenticada.
 
 ## [0.3.0] - 2026-12-23
 

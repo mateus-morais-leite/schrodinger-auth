@@ -63,7 +63,9 @@ flowchart TD
     TRAPS -->|"HIGH: TRAP_ENDPOINT_TRIGGERED"| LOG
     CANARY -->|"CRITICAL: CANARY_TRIGGERED"| LOG
 
-    LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas & alertas em tempo real"]
+    LOG --> ALERTS["AlertDispatcher (alerts.py)<br/>Webhooks Discord / Slack / Telegram"]
+    LOG --> SOC["Console SOC Blue Team (/blueteam)<br/>Sessões ativas, alertas & export SIEM"]
+    SOC --> SIEM["Exportação SIEM (siem.py)<br/>CEF · Elastic ECS (NDJSON) · JSONL"]
     STATE --> SOC
 ```
 
@@ -104,6 +106,8 @@ schrodinger-auth/
 │   ├── config.py            # Carregamento seguro de variáveis de ambiente (.env)
 │   ├── state.py             # StateStore plugável (InMemoryStateStore e RedisStateStore multi-worker)
 │   ├── tarpit.py            # Tarpit progressivo assíncrono para sessões Mirror
+│   ├── alerts.py            # Dispatcher assíncrono de webhooks (Discord, Slack, Telegram)
+│   ├── siem.py              # Exportadores SIEM seguros (CEF, Elastic ECS NDJSON, JSONL)
 │   ├── auth.py              # Emissão/validação JWT dual (real vs mirror) em tempo constante
 │   ├── detector.py          # Detecção sliding-window por IP/usuário e User-Agents suspeitos
 │   ├── deception.py         # Universo sintético determinístico (Faker), iscas e registro de Canaries
@@ -122,7 +126,8 @@ schrodinger-auth/
 │   ├── test_auth_flow.py            # Testes de login legítimo, brute-force, UA suspeito e isolamento
 │   ├── test_canary.py               # Testes de geração determinística e disparo de Canary Tokens
 │   ├── test_redis_store.py          # Testes de RedisStateStore, compartilhamento multi-worker e /health
-│   └── test_advanced_deception.py   # Testes de Tarpit progressivo e rotas armadilha extras
+│   ├── test_advanced_deception.py   # Testes de Tarpit progressivo e rotas armadilha extras
+│   └── test_alerts_and_siem.py      # Testes de webhooks SOC (mock HTTP) e exportação CEF/ECS/JSONL
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
 ├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
 ├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
@@ -203,6 +208,24 @@ docker compose up --build -d
 | `TARPIT_STEP_SECONDS` | `0.3` | Incremento de atraso (em segundos) a cada nova ação da sessão `mirror`. |
 | `TARPIT_MAX_DELAY_SECONDS` | `5.0` | Limite máximo de atraso (em segundos) aplicado pelo Tarpit. |
 
+#### Variáveis de Ambiente de Alertas SOC & Exportação SIEM (`v0.4.0`)
+
+| Variável | Padrão | Descrição |
+| :--- | :--- | :--- |
+| `ALERTS_ENABLED` | `false` | Habilita disparo assíncrono em background para webhooks externos. |
+| `ALERT_MIN_SEVERITY` | `HIGH` | Severidade mínima para alerta (`INFO`, `WARNING`, `HIGH`, `CRITICAL`). |
+| `ALERT_TIMEOUT_SECONDS` | `3.0` | Timeout curto por requisição de webhook para nunca travar o gateway. |
+| `ALERT_DEDUP_SECONDS` | `30` | Janela de deduplicação por `(session_id, event_type)` contra flood de alertas. |
+| `DISCORD_WEBHOOK_URL` | *(vazio)* | URL do webhook do Discord (embeds coloridos por severidade). |
+| `SLACK_WEBHOOK_URL` | *(vazio)* | URL do Incoming Webhook do Slack (blocos e anexos). |
+| `TELEGRAM_BOT_TOKEN` | *(vazio)* | Token do Bot Telegram para envio via `sendMessage` (HTML escapado). |
+| `TELEGRAM_CHAT_ID` | *(vazio)* | ID do chat/canal Telegram de destino. |
+
+Exportação SIEM autenticada no console Blue Team:
+- `GET /blueteam/api/export?format=cef&limit=500` — **ArcSight CEF:0** (com escape de `|`, `\`, `=` e CRLF).
+- `GET /blueteam/api/export?format=ecs&limit=500` — **Elastic Common Schema (ECS 8.11.0)** em NDJSON.
+- `GET /blueteam/api/export?format=jsonl&limit=500` — **JSONL bruto** estruturado.
+
 ---
 
 ## Passo a Passo: Simulando um Ataque
@@ -247,7 +270,7 @@ pytest -v
 - [x] **`v0.1.0` — MVP Core:** Gateway FastAPI, autenticação dual JWT (`real` vs `mirror`), detector *sliding-window* + *User-Agent*, Universo Espelho determinístico com `Faker`, Canary Tokens HMAC, logger forense JSONL, console `/blueteam` e suíte `pytest`.
 - [x] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
 - [x] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
-- [ ] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
+- [x] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
 - [ ] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`.
 
 ---

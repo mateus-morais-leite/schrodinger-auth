@@ -67,6 +67,15 @@ class Settings:
     tarpit_step_seconds: float = 0.3
     tarpit_max_delay_seconds: float = 5.0
 
+    alerts_enabled: bool = False
+    alert_min_severity: str = "HIGH"
+    alert_timeout_seconds: float = 3.0
+    alert_dedup_seconds: int = 30
+    discord_webhook_url: str = ""
+    slack_webhook_url: str = ""
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
     forensics_log_path: Path = BASE_DIR / "logs" / "forensics.jsonl"
 
 
@@ -110,5 +119,13 @@ def load_settings() -> Settings:
         tarpit_base_delay_seconds=float(os.getenv("TARPIT_BASE_DELAY_SECONDS", "0.2")),
         tarpit_step_seconds=float(os.getenv("TARPIT_STEP_SECONDS", "0.3")),
         tarpit_max_delay_seconds=float(os.getenv("TARPIT_MAX_DELAY_SECONDS", "5.0")),
+        alerts_enabled=_parse_bool(os.getenv("ALERTS_ENABLED"), default=False),
+        alert_min_severity=os.getenv("ALERT_MIN_SEVERITY", "HIGH").strip().upper(),
+        alert_timeout_seconds=float(os.getenv("ALERT_TIMEOUT_SECONDS", "3.0")),
+        alert_dedup_seconds=int(os.getenv("ALERT_DEDUP_SECONDS", "30")),
+        discord_webhook_url=os.getenv("DISCORD_WEBHOOK_URL", "").strip(),
+        slack_webhook_url=os.getenv("SLACK_WEBHOOK_URL", "").strip(),
+        telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
+        telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
         forensics_log_path=log_path,
     )
