@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -19,7 +20,26 @@ from app.routes import blueteam, canary, dashboard, login, traps
 from app.state import StateStore, build_state_store
 from app.tarpit import apply_tarpit
 
+logger = logging.getLogger("schrodinger.gateway")
+
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+
+# Baseline HTTP security headers enforced across every response (CSP is compatible with inline SVG charts)
+_SECURITY_HEADERS: dict[str, str] = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Content-Security-Policy": (
+        "default-src 'self'; "
+        "script-src 'none'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'"
+    ),
+}
 
 # Routes that already emit dedicated high-context mirror forensic events
 _DEDICATED_FORENSIC_PREFIXES = (
@@ -67,6 +87,24 @@ def create_app(
         on_event=resolved_alerts.dispatch_background,
     )
     application.state.templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+    @application.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Prevent stack trace or secret leakage on unexpected server errors."""
+        logger.error("Unhandled error on %s %s: %s", request.method, request.url.path, type(exc).__name__)
+        return JSONResponse(
+            content={"detail": "Internal server error"},
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            headers=_SECURITY_HEADERS,
+        )
+
+    @application.middleware("http")
+    async def security_headers_middleware(request: Request, call_next):
+        """Attach defensive security headers to every HTTP response."""
+        response = await call_next(request)
+        for header_name, header_value in _SECURITY_HEADERS.items():
+            response.headers.setdefault(header_name, header_value)
+        return response
 
     @application.get("/health", tags=["infra"])
     async def healthcheck() -> JSONResponse:

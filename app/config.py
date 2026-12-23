@@ -36,6 +36,7 @@ class Settings:
     jwt_algorithm: str = "HS256"
     jwt_ttl_seconds: int = 3600
     cookie_name: str = "schrodinger_session"
+    cookie_secure: bool = False
 
     admin_username: str = "admin"
     admin_password: str = "Admin@2026"
@@ -91,6 +92,7 @@ def load_settings() -> Settings:
         jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
         jwt_ttl_seconds=int(os.getenv("JWT_TTL_SECONDS", "3600")),
         cookie_name=os.getenv("SESSION_COOKIE_NAME", "schrodinger_session"),
+        cookie_secure=_parse_bool(os.getenv("COOKIE_SECURE"), default=False),
         admin_username=os.getenv("ADMIN_USERNAME", "admin"),
         admin_password=os.getenv("ADMIN_PASSWORD", "Admin@2026"),
         max_failed_attempts=int(os.getenv("MAX_FAILED_ATTEMPTS", "3")),

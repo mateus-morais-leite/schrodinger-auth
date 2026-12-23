@@ -120,6 +120,57 @@
             border-color: var(--cyan);
             background: rgba(56, 189, 248, 0.12);
         }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.6rem;
+        }
+        .chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+        }
+        .chart-card h3 {
+            font-size: 0.88rem;
+            margin-bottom: 0.25rem;
+        }
+        .chart-card small {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-bottom: 0.85rem;
+        }
+        .chart-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        .ip-bar-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+        .ip-bar-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 40px;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.78rem;
+        }
+        .ip-bar-track {
+            height: 8px;
+            border-radius: 999px;
+            background: var(--surface-alt);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .ip-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #38bdf8, #3b82f6);
+        }
         table {
             width: 100%;
             border-collapse: collapse;
@@ -197,6 +248,78 @@
             <div class="stat-box">
                 <span>Tentativas de Brute-Force Pré-Captura</span>
                 <strong>{{ telemetry.failed_logins_count }}</strong>
+            </div>
+            <div class="stat-box">
+                <span>Atraso Médio Tarpit</span>
+                <strong>{{ "%.2f"|format(metrics.average_tarpit_delay_seconds) }}s</strong>
+            </div>
+        </section>
+
+        <section class="charts-grid">
+            <div class="chart-card">
+                <h3>Eventos por Hora (Últimas 24h UTC)</h3>
+                <small>{{ metrics.total_events_analyzed }} eventos analisados</small>
+                {% set max_hour = (metrics.events_by_hour | map(attribute='count') | max) if metrics.events_by_hour else 0 %}
+                {% set hour_scale = max_hour if max_hour > 0 else 1 %}
+                <svg class="chart-svg" viewBox="0 0 480 150" role="img" aria-label="Gráfico de eventos por hora nas últimas 24 horas">
+                    <line x1="8" y1="120" x2="472" y2="120" stroke="#1e2b45" stroke-width="1" />
+                    {% for bucket in metrics.events_by_hour %}
+                    {% set bar_h = ((bucket.count / hour_scale) * 96) | round(1) %}
+                    {% set x = 10 + (loop.index0 * 19.2) %}
+                    {% set y = 120 - bar_h %}
+                    <rect x="{{ '%.1f'|format(x) }}" y="{{ '%.1f'|format(y) }}" width="13" height="{{ '%.1f'|format(bar_h if bar_h > 0 else 2) }}" rx="2" fill="{{ '#38bdf8' if bucket.count > 0 else '#1e2b45' }}">
+                        <title>{{ bucket.hour }} UTC: {{ bucket.count }} eventos</title>
+                    </rect>
+                    {% if loop.index0 % 4 == 0 or loop.last %}
+                    <text x="{{ '%.1f'|format(x + 6.5) }}" y="138" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="monospace">{{ bucket.hour }}</text>
+                    {% endif %}
+                    {% endfor %}
+                </svg>
+            </div>
+
+            <div class="chart-card">
+                <h3>Distribuição por Tipo de Evento</h3>
+                <small>Proporção acumulada no período</small>
+                {% if metrics.event_type_distribution %}
+                {% set max_type = (metrics.event_type_distribution.values() | max) %}
+                {% set type_scale = max_type if max_type > 0 else 1 %}
+                {% set svg_h = metrics.event_type_distribution | length * 28 + 10 %}
+                <svg class="chart-svg" viewBox="0 0 460 {{ svg_h }}" role="img" aria-label="Distribuição de eventos por tipo">
+                    {% for ev_name, count in metrics.event_type_distribution.items() %}
+                    {% set row_y = loop.index0 * 28 + 6 %}
+                    {% set bar_w = ((count / type_scale) * 200) | round(1) %}
+                    {% set fill_c = '#f87171' if ev_name == 'CANARY_TRIGGERED' else ('#fbbf24' if ev_name in ['MIRROR_CAPTURED', 'TRAP_ENDPOINT_TRIGGERED'] else '#38bdf8') %}
+                    <text x="2" y="{{ row_y + 13 }}" fill="#cbd5e1" font-size="10" font-family="monospace">{{ ev_name[:26] }}</text>
+                    <rect x="200" y="{{ row_y + 3 }}" width="{{ '%.1f'|format(bar_w if bar_w > 2 else 2) }}" height="12" rx="3" fill="{{ fill_c }}" />
+                    <text x="{{ '%.1f'|format(208 + (bar_w if bar_w > 2 else 2)) }}" y="{{ row_y + 13 }}" fill="#e2e8f0" font-size="10" font-family="monospace">{{ count }}</text>
+                    {% endfor %}
+                </svg>
+                {% else %}
+                <div class="empty">Sem dados suficientes para exibir distribuição.</div>
+                {% endif %}
+            </div>
+
+            <div class="chart-card">
+                <h3>Top IPs Ofensores</h3>
+                <small>Origens com maior volume de eventos</small>
+                {% if metrics.top_offending_ips %}
+                {% set max_ip = metrics.top_offending_ips[0].count %}
+                {% set ip_scale = max_ip if max_ip > 0 else 1 %}
+                <div class="ip-bar-list">
+                    {% for entry in metrics.top_offending_ips[:6] %}
+                    {% set pct = ((entry.count / ip_scale) * 100) | round(1) %}
+                    <div class="ip-bar-row">
+                        <code>{{ entry.ip }}</code>
+                        <div class="ip-bar-track">
+                            <div class="ip-bar-fill" style="width: {{ pct }}%;"></div>
+                        </div>
+                        <span style="text-align: right; font-family: var(--mono); color: var(--muted);">{{ entry.count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty">Nenhum IP ofensor registrado ainda.</div>
+                {% endif %}
             </div>
         </section>
 

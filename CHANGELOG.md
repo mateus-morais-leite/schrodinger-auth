@@ -7,8 +7,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-### Planned
-- *Threat Model* documentado, security headers, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`
+## [1.0.0] - 2026-12-23
+
+### Added
+- **Security Headers & Exception Hardening (`app/main.py`):** Middleware global aplicando `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` e `Content-Security-Policy` estrita (`script-src 'none'`), além de handler global de exceções retornando `500` genérico sem vazamento de stack traces.
+- **Cookies Endurecidos (`app/auth.py`, `app/routes/login.py`, `app/config.py`):** Helpers `set_session_cookie` / `clear_session_cookie` aplicando `HttpOnly`, `SameSite=lax` e `Secure` configurável via `COOKIE_SECURE` (`.env.example` e `docker-compose.yml`).
+- **Sanitização Forense Reforçada (`app/forensics.py`):** Redação automática de query params sensíveis (`token`, `password`, `secret`, `api_key`, `access_token`) e neutralização de CRLF em `user_agent`, `path`, `ip`, headers e query params.
+- **Métricas Visuais SOC Offline (`app/routes/blueteam.py`, `templates/blueteam.html`):** Endpoint `GET /blueteam/api/metrics` retornando eventos por hora (24h UTC), top IPs ofensores, distribuição por tipo de evento, sessões ativas e atraso médio do Tarpit, renderizados via gráficos **SVG inline** compatíveis com CSP sem CDNs externas ou JS.
+- **Threat Model (`docs/THREAT_MODEL.md`):** Documentação de engenharia cobrindo ativos, fronteiras de confiança, análise STRIDE, mitigações, limitações/non-goals e checklist de deploy seguro em produção.
+- **Cobertura de Testes & CI (`.github/workflows/ci.yml`, `tests/test_hardening_and_metrics.py`, `requirements.txt`):** Pipeline GitHub Actions (Python 3.11 e 3.12) com gate obrigatório `--cov-fail-under=80` usando `pytest-cov`.
 
 ## [0.4.0] - 2026-12-23
 

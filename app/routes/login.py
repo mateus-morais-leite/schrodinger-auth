@@ -5,7 +5,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.auth import create_access_token, decode_access_token, verify_credentials
+from app.auth import (
+    clear_session_cookie,
+    create_access_token,
+    decode_access_token,
+    set_session_cookie,
+    verify_credentials,
+)
 from app.forensics import extract_client_ip
 
 router = APIRouter(tags=["auth"])
@@ -87,14 +93,7 @@ async def login_submit(request: Request):
             },
         )
         response = RedirectResponse(url="/dashboard", status_code=302)
-        response.set_cookie(
-            key=settings.cookie_name,
-            value=token,
-            httponly=True,
-            samesite="lax",
-            max_age=settings.jwt_ttl_seconds,
-            path="/",
-        )
+        set_session_cookie(response, token, settings)
         return response
 
     if credentials_valid:
@@ -105,14 +104,7 @@ async def login_submit(request: Request):
             settings=settings,
         )
         response = RedirectResponse(url="/dashboard", status_code=302)
-        response.set_cookie(
-            key=settings.cookie_name,
-            value=token,
-            httponly=True,
-            samesite="lax",
-            max_age=settings.jwt_ttl_seconds,
-            path="/",
-        )
+        set_session_cookie(response, token, settings)
         return response
 
     ip_failures, user_failures = detector.record_failed_attempt(ip=client_ip, username=username)
@@ -141,5 +133,5 @@ async def logout(request: Request) -> RedirectResponse:
     """Terminate current browser session and clear JWT cookie."""
     settings = request.app.state.settings
     response = RedirectResponse(url="/login", status_code=302)
-    response.delete_cookie(key=settings.cookie_name, path="/")
+    clear_session_cookie(response, settings)
     return response

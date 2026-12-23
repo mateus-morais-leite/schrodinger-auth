@@ -14,13 +14,19 @@ from fastapi import Request
 Severity = Literal["INFO", "WARNING", "HIGH", "CRITICAL"]
 
 _SENSITIVE_HEADERS = {"cookie", "authorization", "x-blueteam-token"}
+_SENSITIVE_QUERY_PARAMS = {"token", "password", "secret", "api_key", "access_token"}
+
+
+def _strip_crlf(value: str) -> str:
+    """Strip CR/LF characters to prevent log-injection inside structured logs."""
+    return value.replace("\r", " ").replace("\n", " ")
 
 
 def extract_client_ip(request: Request) -> str:
     """Resolve client IP from X-Forwarded-For (first hop) or socket peer."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return _strip_crlf(forwarded.split(",")[0].strip())
     if request.client and request.client.host:
         return request.client.host
     return "unknown"
@@ -33,7 +39,18 @@ def sanitize_headers(request: Request) -> dict[str, str]:
         if key.lower() in _SENSITIVE_HEADERS:
             sanitized[key] = "[REDACTED]"
         else:
-            sanitized[key] = value
+            sanitized[key] = _strip_crlf(value)
+    return sanitized
+
+
+def sanitize_query_params(request: Request) -> dict[str, str]:
+    """Capture query parameters while redacting credentials and auth tokens."""
+    sanitized: dict[str, str] = {}
+    for key, value in request.query_params.items():
+        if key.lower() in _SENSITIVE_QUERY_PARAMS:
+            sanitized[key] = "[REDACTED]"
+        else:
+            sanitized[key] = _strip_crlf(value)
     return sanitized
 
 
@@ -72,9 +89,9 @@ class ForensicsLogger:
             "ip": extract_client_ip(request),
             "username": username,
             "method": request.method,
-            "path": request.url.path,
-            "query_params": dict(request.query_params),
-            "user_agent": request.headers.get("user-agent", ""),
+            "path": _strip_crlf(request.url.path),
+            "query_params": sanitize_query_params(request),
+            "user_agent": _strip_crlf(request.headers.get("user-agent", "")),
             "headers": sanitize_headers(request),
             "details": details or {},
         }

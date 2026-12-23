@@ -8,6 +8,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 import jwt
+from fastapi import Response
 
 from app.config import Settings
 
@@ -70,3 +71,27 @@ def decode_access_token(token: str, settings: Settings) -> dict[str, Any] | None
     if universe == "mirror" and not payload.get("session_id"):
         return None
     return payload
+
+
+def set_session_cookie(response: Response, token: str, settings: Settings) -> None:
+    """Attach the signed JWT session cookie with hardened security attributes."""
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.jwt_ttl_seconds,
+        path="/",
+    )
+
+
+def clear_session_cookie(response: Response, settings: Settings) -> None:
+    """Remove the JWT session cookie using matching path and security attributes."""
+    response.delete_cookie(
+        key=settings.cookie_name,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )

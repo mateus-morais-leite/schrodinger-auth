@@ -1,5 +1,7 @@
 # Schrödinger-Auth — Active Cyber Deception Gateway
 
+[![CI](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/release-v1.0.0-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pytest](https://img.shields.io/badge/tested%20with-pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org/)
@@ -18,6 +20,7 @@
 - [Instalação e Execução](#instalação-e-execução)
 - [Passo a Passo: Simulando um Ataque](#passo-a-passo-simulando-um-ataque)
 - [Executando os Testes Automatizados](#executando-os-testes-automatizados)
+- [Threat Model & Segurança](#threat-model--segurança)
 - [Roadmap](#roadmap)
 - [Aviso de Uso Ético e Educacional](#aviso-de-uso-ético-e-educacional)
 
@@ -127,7 +130,13 @@ schrodinger-auth/
 │   ├── test_canary.py               # Testes de geração determinística e disparo de Canary Tokens
 │   ├── test_redis_store.py          # Testes de RedisStateStore, compartilhamento multi-worker e /health
 │   ├── test_advanced_deception.py   # Testes de Tarpit progressivo e rotas armadilha extras
-│   └── test_alerts_and_siem.py      # Testes de webhooks SOC (mock HTTP) e exportação CEF/ECS/JSONL
+│   ├── test_alerts_and_siem.py      # Testes de webhooks SOC (mock HTTP) e exportação CEF/ECS/JSONL
+│   └── test_hardening_and_metrics.py # Testes de security headers, cookies, métricas SOC e edge cases
+├── .github/
+│   └── workflows/
+│       └── ci.yml           # Pipeline GitHub Actions (Python 3.11/3.12 + gate >= 80% cov)
+├── docs/
+│   └── THREAT_MODEL.md      # Modelo de ameaças STRIDE, limitações e checklist de produção
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
 ├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
 ├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
@@ -221,10 +230,17 @@ docker compose up --build -d
 | `TELEGRAM_BOT_TOKEN` | *(vazio)* | Token do Bot Telegram para envio via `sendMessage` (HTML escapado). |
 | `TELEGRAM_CHAT_ID` | *(vazio)* | ID do chat/canal Telegram de destino. |
 
-Exportação SIEM autenticada no console Blue Team:
+Exportação SIEM e métricas visuais autenticadas no console Blue Team:
 - `GET /blueteam/api/export?format=cef&limit=500` — **ArcSight CEF:0** (com escape de `|`, `\`, `=` e CRLF).
 - `GET /blueteam/api/export?format=ecs&limit=500` — **Elastic Common Schema (ECS 8.11.0)** em NDJSON.
 - `GET /blueteam/api/export?format=jsonl&limit=500` — **JSONL bruto** estruturado.
+- `GET /blueteam/api/metrics` — Agregações das últimas 24h (eventos/hora, top IPs, distribuição por tipo, atraso médio do Tarpit), exibidas em gráficos **SVG inline** 100% offline no `/blueteam` (compatíveis com `CSP: script-src 'none'`).
+
+#### Hardening de Cookies & Headers HTTP (`v1.0.0`)
+
+- **Security Headers globais:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` e `Content-Security-Policy` estrita (`script-src 'none'`).
+- **Cookies endurecidos:** `HttpOnly=True`, `SameSite=lax` e `Secure` controlado por `COOKIE_SECURE` (padrão `false` para dev local HTTP; defina `true` atrás de HTTPS em produção).
+- **Redação forense:** Headers e query params sensíveis (`cookie`, `authorization`, `x-blueteam-token`, `token`, `password`, `secret`, `api_key`, `access_token`) são redatados antes de gravar no `logs/forensics.jsonl`.
 
 ---
 
@@ -260,8 +276,14 @@ Em seguida, baixe uma das iscas no painel espelho (ou clique em `backup_clientes
 ## Executando os Testes Automatizados
 
 ```bash
-pytest -v
+pytest -v --cov=app --cov-report=term-missing
 ```
+
+---
+
+## Threat Model & Segurança
+
+A análise completa de **superfície de ataque**, **STRIDE**, **mitigações**, **limitações conhecidas (non-goals)** e o **checklist de deploy seguro em produção** estão documentados em [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ---
 
@@ -271,7 +293,7 @@ pytest -v
 - [x] **`v0.2.0` — Infra & Persistência:** Containerização com `Dockerfile`, orquestração via `docker-compose.yml` e implementação de `RedisStateStore` para suporte multi-worker.
 - [x] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
 - [x] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
-- [ ] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, cobertura de testes com `pytest-cov` e métricas visuais aprimoradas no `/blueteam`.
+- [x] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, security headers, cookies endurecidos, cobertura de testes com `pytest-cov`, CI no GitHub Actions e métricas visuais inline SVG no `/blueteam`.
 
 ---
 
