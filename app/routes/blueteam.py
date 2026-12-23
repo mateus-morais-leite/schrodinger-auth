@@ -62,8 +62,11 @@ def _collect_telemetry(request: Request) -> dict:
 
     return {
         "state_backend": detector.store.backend_name,
+        "proxy_mode": request.app.state.proxy.enabled,
         "tarpit_enabled": request.app.state.settings.tarpit_enabled,
         "alerts_enabled": request.app.state.settings.alerts_enabled,
+        "soar_enabled": request.app.state.settings.soar_enabled,
+        "soar_dry_run": request.app.state.settings.soar_dry_run,
         "active_sessions_count": len(active_sessions),
         "canary_alerts_count": canary_alerts,
         "trap_triggers_count": trap_triggers,

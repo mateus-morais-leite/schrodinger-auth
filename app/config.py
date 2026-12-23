@@ -77,6 +77,21 @@ class Settings:
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
+    public_base_url: str = "http://127.0.0.1:8000"
+    upstream_url: str = ""
+    upstream_timeout_seconds: float = 10.0
+
+    soar_enabled: bool = False
+    soar_dry_run: bool = True
+    soar_trigger_events: tuple[str, ...] = ("CANARY_TRIGGERED",)
+    soar_timeout_seconds: float = 3.0
+    soar_dedup_seconds: int = 300
+    soar_webhook_url: str = ""
+    soar_auth_header: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_zone_id: str = ""
+    cloudflare_account_id: str = ""
+
     forensics_log_path: Path = BASE_DIR / "logs" / "forensics.jsonl"
 
 
@@ -129,5 +144,21 @@ def load_settings() -> Settings:
         slack_webhook_url=os.getenv("SLACK_WEBHOOK_URL", "").strip(),
         telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+        public_base_url=os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8000").strip().rstrip("/"),
+        upstream_url=os.getenv("UPSTREAM_URL", "").strip().rstrip("/"),
+        upstream_timeout_seconds=float(os.getenv("UPSTREAM_TIMEOUT_SECONDS", "10.0")),
+        soar_enabled=_parse_bool(os.getenv("SOAR_ENABLED"), default=False),
+        soar_dry_run=_parse_bool(os.getenv("SOAR_DRY_RUN"), default=True),
+        soar_trigger_events=tuple(
+            item.upper()
+            for item in _parse_csv(os.getenv("SOAR_TRIGGER_EVENTS"), ("canary_triggered",))
+        ),
+        soar_timeout_seconds=float(os.getenv("SOAR_TIMEOUT_SECONDS", "3.0")),
+        soar_dedup_seconds=int(os.getenv("SOAR_DEDUP_SECONDS", "300")),
+        soar_webhook_url=os.getenv("SOAR_WEBHOOK_URL", "").strip(),
+        soar_auth_header=os.getenv("SOAR_AUTH_HEADER", "").strip(),
+        cloudflare_api_token=os.getenv("CLOUDFLARE_API_TOKEN", "").strip(),
+        cloudflare_zone_id=os.getenv("CLOUDFLARE_ZONE_ID", "").strip(),
+        cloudflare_account_id=os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip(),
         forensics_log_path=log_path,
     )

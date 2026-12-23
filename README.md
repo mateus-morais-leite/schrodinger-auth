@@ -1,7 +1,7 @@
 # Schrödinger-Auth — Active Cyber Deception Gateway
 
 [![CI](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml/badge.svg)](https://github.com/mateus-morais-leite/schrodinger-auth/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v1.0.1-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
+[![Release](https://img.shields.io/badge/release-v1.1.0-16a34a)](https://github.com/mateus-morais-leite/schrodinger-auth/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -111,6 +111,8 @@ schrodinger-auth/
 │   ├── state.py             # StateStore plugável (InMemoryStateStore e RedisStateStore multi-worker)
 │   ├── tarpit.py            # Tarpit progressivo assíncrono para sessões Mirror
 │   ├── alerts.py            # Dispatcher assíncrono de webhooks (Discord, Slack, Telegram)
+│   ├── soar.py              # Resposta ativa SOAR/WAF (Cloudflare IP Block + Webhook genérico + Dry-Run)
+│   ├── proxy.py             # Reverse Proxy assíncrono transparente para UPSTREAM_URL
 │   ├── siem.py              # Exportadores SIEM seguros (CEF, Elastic ECS NDJSON, JSONL)
 │   ├── auth.py              # Emissão/validação JWT dual (real vs mirror) em tempo constante
 │   ├── detector.py          # Detecção sliding-window por IP/usuário e User-Agents suspeitos
@@ -132,17 +134,20 @@ schrodinger-auth/
 │   ├── test_redis_store.py          # Testes de RedisStateStore, compartilhamento multi-worker e /health
 │   ├── test_advanced_deception.py   # Testes de Tarpit progressivo e rotas armadilha extras
 │   ├── test_alerts_and_siem.py      # Testes de webhooks SOC (mock HTTP) e exportação CEF/ECS/JSONL
-│   └── test_hardening_and_metrics.py # Testes de security headers, cookies, métricas SOC e edge cases
+│   ├── test_hardening_and_metrics.py # Testes de security headers, cookies, métricas SOC e edge cases
+│   └── test_proxy_and_soar.py       # Testes de Reverse Proxy, PUBLIC_BASE_URL e SOAR/Cloudflare WAF
 ├── .github/
 │   └── workflows/
 │       └── ci.yml           # Pipeline GitHub Actions (ruff + bandit SAST + pytest >= 80% cov)
 ├── docs/
-│   └── THREAT_MODEL.md      # Modelo de ameaças STRIDE, limitações e checklist de produção
+│   ├── THREAT_MODEL.md      # Modelo de ameaças STRIDE, limitações e checklist de produção
+│   └── PILOT_GUIDE.md       # Guia de piloto comercial de 30 dias em modo Reverse Proxy
 ├── scripts/
 │   └── simulate_attack.py   # Script CLI automatizado para demo local (real + mirror + traps + canary)
 ├── logs/                    # Diretório de telemetria forense (ignorado pelo Git)
 ├── Dockerfile               # Imagem Python 3.12-slim não-root com Uvicorn multi-worker
-├── docker-compose.yml       # Orquestração gateway + Redis 7 (AOF) com healthchecks
+├── docker-compose.yml       # Orquestração gateway standalone + Redis 7 (AOF) com healthchecks
+├── docker-compose.proxy.yml # Stack pronta para piloto comercial em modo Reverse Proxy + SOAR
 ├── .dockerignore
 ├── CHANGELOG.md
 ├── LICENSE                  # Licença MIT
@@ -241,6 +246,26 @@ Exportação SIEM e métricas visuais autenticadas no console Blue Team:
 - `GET /blueteam/api/export?format=jsonl&limit=500` — **JSONL bruto** estruturado.
 - `GET /blueteam/api/metrics` — Agregações das últimas 24h (eventos/hora, top IPs, distribuição por tipo, atraso médio do Tarpit), exibidas em gráficos **SVG inline** 100% offline no `/blueteam` (compatíveis com `CSP: script-src 'none'`).
 
+#### Modo Reverse Proxy, Canary Tokens Públicos & Resposta Ativa SOAR/WAF (`v1.1.0`)
+
+| Variável | Padrão | Descrição |
+| :--- | :--- | :--- |
+| `PUBLIC_BASE_URL` | `http://127.0.0.1:8000` | Domínio público HTTPS embutido nas URLs de Canary Tokens (`/.env`, `credenciais_aws.txt`, etc.). |
+| `UPSTREAM_URL` | *(vazio)* | URL do app/API real do cliente; quando preenchido, ativa o modo **Reverse Proxy transparente**. |
+| `UPSTREAM_TIMEOUT_SECONDS` | `10.0` | Timeout para encaminhamento de requisições legítimas ao upstream. |
+| `SOAR_ENABLED` | `false` | Habilita resposta ativa assíncrona em eventos críticos (ex.: `CANARY_TRIGGERED`). |
+| `SOAR_DRY_RUN` | `true` | Simula bloqueios em log sem disparar chamadas externas (ideal para a Semana 1 de pilotos). |
+| `SOAR_TRIGGER_EVENTS` | `CANARY_TRIGGERED` | Lista CSV de eventos que acionam resposta ativa. |
+| `SOAR_TIMEOUT_SECONDS` | `3.0` | Timeout curto por chamada externa de bloqueio/SOAR. |
+| `SOAR_DEDUP_SECONDS` | `300` | Janela de deduplicação por `(ip, event_type)` contra chamadas duplicadas ao WAF. |
+| `SOAR_WEBHOOK_URL` | *(vazio)* | Webhook SOAR genérico (AWS WAF/Lambda, n8n, Shuffle, Tines, Jira/PagerDuty). |
+| `SOAR_AUTH_HEADER` | *(vazio)* | Valor do header `Authorization` enviado ao `SOAR_WEBHOOK_URL`. |
+| `CLOUDFLARE_API_TOKEN` | *(vazio)* | Token da API Cloudflare para bloqueio automático de IP (*IP Access Rules*). |
+| `CLOUDFLARE_ZONE_ID` | *(vazio)* | Zone ID do Cloudflare (ou use `CLOUDFLARE_ACCOUNT_ID` para nível de conta). |
+| `CLOUDFLARE_ACCOUNT_ID` | *(vazio)* | Account ID do Cloudflare (alternativa ao `CLOUDFLARE_ZONE_ID`). |
+
+Para implantar em piloto na frente de uma aplicação existente em menos de 10 minutos, consulte [`docs/PILOT_GUIDE.md`](docs/PILOT_GUIDE.md) e [`docker-compose.proxy.yml`](docker-compose.proxy.yml).
+
 #### Hardening de Cookies & Headers HTTP (`v1.0.0`)
 
 - **Security Headers globais:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` e `Content-Security-Policy` estrita (`script-src 'none'`).
@@ -314,6 +339,7 @@ pytest -v --cov=app --cov-report=term-missing --cov-fail-under=80
 - [x] **`v0.3.0` — Deception Avançada:** *Tarpit* com atraso progressivo para sessões `mirror` e rotas armadilha extras (ex.: `/api/v1/export` e `/.env`).
 - [x] **`v0.4.0` — Alertas & SOC:** Webhooks em tempo real para Discord/Slack/Telegram e exportação de logs compatível com SIEM (CEF / Elastic ECS).
 - [x] **`v1.0.0` — Hardening & Docs:** *Threat Model* documentado, security headers, cookies endurecidos, cobertura de testes com `pytest-cov`, CI no GitHub Actions e métricas visuais inline SVG no `/blueteam`.
+- [x] **`v1.1.0` — Commercial Pilot (Reverse Proxy & Active Response):** Modo Reverse Proxy transparente (`UPSTREAM_URL`), Canary Tokens com domínio público (`PUBLIC_BASE_URL`), resposta ativa SOAR/Cloudflare WAF (`SOAR_DRY_RUN`), e kit de piloto de 30 dias (`docs/PILOT_GUIDE.md` + `docker-compose.proxy.yml`).
 
 ---
 

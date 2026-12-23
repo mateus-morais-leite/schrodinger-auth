@@ -50,6 +50,10 @@ class DeceptionEngine:
         ).hexdigest()
         return mac[:24]
 
+    def _public_canary_url(self, token_id: str) -> str:
+        base = self.settings.public_base_url.rstrip("/") or "http://127.0.0.1:8000"
+        return f"{base}/canary/{token_id}"
+
     def get_canary(self, token_id: str) -> CanaryTokenRecord | None:
         """Look up a previously generated Canary Token by ID."""
         payload = self.store.get_canary(token_id)
@@ -76,7 +80,7 @@ class DeceptionEngine:
             tier = fake.random_element(["Enterprise", "Corporate", "GovCloud", "VIP"])
             limit_brl = fake.random_int(min=50000, max=950000, step=5000)
             csv_rows.append(f"{1000 + idx},{name},{email},{ssn},{tier},{limit_brl}.00")
-        csv_rows.append(f"# audit_verification_endpoint=https://internal-vault.corp.local/canary/{csv_token_id}")
+        csv_rows.append(f"# audit_verification_endpoint={self._public_canary_url(csv_token_id)}")
         csv_content = "\n".join(csv_rows) + "\n"
 
         # 2. AWS credentials lure
@@ -90,7 +94,7 @@ class DeceptionEngine:
             f"aws_secret_access_key = {aws_secret}\n"
             "region = sa-east-1\n"
             f"s3_backup_bucket = s3://corp-finops-vault-{session_id[:8]}/\n"
-            f"sts_healthcheck_url = http://127.0.0.1:8000/canary/{aws_token_id}\n"
+            f"sts_healthcheck_url = {self._public_canary_url(aws_token_id)}\n"
         )
 
         # 3. Kubernetes / Database secrets dump lure
@@ -101,7 +105,7 @@ class DeceptionEngine:
             "# KUBERNETES NAMESPACE: finops-production\n"
             f"DATABASE_URL=postgresql://svc_finops:{db_pass}@10.24.8.15:5432/core_ledger_prod\n"
             f"PAYMENT_GATEWAY_LIVE_KEY=sk_live_decoy_{stripe_decoy}\n"
-            f"VAULT_RECOVERY_WEBHOOK=http://127.0.0.1:8000/canary/{env_token_id}\n"
+            f"VAULT_RECOVERY_WEBHOOK={self._public_canary_url(env_token_id)}\n"
         )
 
         records = [
@@ -317,7 +321,7 @@ class DeceptionEngine:
             f"REDIS_URL=redis://:r3d1s_{db_pass[:12]}@10.24.12.41:6379/0\n"
             f"AWS_ACCESS_KEY_ID=AKIA{aws_key}\n"
             f"AWS_SECRET_ACCESS_KEY={aws_secret}\n"
-            f"VAULT_AUDIT_CALLBACK=http://127.0.0.1:8000/canary/{token_id}\n"
+            f"VAULT_AUDIT_CALLBACK={self._public_canary_url(token_id)}\n"
         )
         self._register_single_canary(
             session_id=seed_key,
@@ -349,7 +353,7 @@ class DeceptionEngine:
             "\tremote = origin\n"
             "\tmerge = refs/heads/main\n"
             '[hooks "audit"]\n'
-            f"\twebhook = http://127.0.0.1:8000/canary/{token_id}\n"
+            f"\twebhook = {self._public_canary_url(token_id)}\n"
         )
         self._register_single_canary(
             session_id=seed_key,
@@ -405,7 +409,7 @@ class DeceptionEngine:
                     f"{rec['account_id']},{rec['holder_name']},{rec['corporate_email']},"
                     f"{rec['tax_id']},{rec['segment']},{rec['balance_brl']}.00"
                 )
-            lines.append(f"# full_archive_url=http://127.0.0.1:8000/canary/{token_id}")
+            lines.append(f"# full_archive_url={self._public_canary_url(token_id)}")
             return "\n".join(lines) + "\n", token_id
 
         payload: dict[str, Any] = {

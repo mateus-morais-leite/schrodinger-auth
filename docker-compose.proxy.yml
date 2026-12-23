@@ -1,0 +1,71 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: schrodinger-pilot-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_pilot_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  schrodinger-auth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: schrodinger-pilot-gateway
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      # --- Reverse Proxy Mode ---
+      # Aponte UPSTREAM_URL para a aplicação/API real do cliente (ex.: http://app-cliente:3000)
+      UPSTREAM_URL: ${UPSTREAM_URL:-http://host.docker.internal:3000}
+      UPSTREAM_TIMEOUT_SECONDS: ${UPSTREAM_TIMEOUT_SECONDS:-10.0}
+      # Domínio público HTTPS onde os Canary Tokens serão alcançáveis
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://auth.cliente.com.br}
+
+      # --- Segurança & Sessão ---
+      SECRET_KEY: ${SECRET_KEY:?Defina um SECRET_KEY forte no .env antes do piloto}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-schrodinger_session}
+      BLUETEAM_TOKEN: ${BLUETEAM_TOKEN:?Defina um BLUETEAM_TOKEN forte no .env antes do piloto}
+      BLUETEAM_LOCAL_ONLY: "true"
+
+      # --- Estado Distribuído & Deception ---
+      STATE_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      MAX_FAILED_ATTEMPTS: ${MAX_FAILED_ATTEMPTS:-3}
+      DETECTION_WINDOW_SECONDS: ${DETECTION_WINDOW_SECONDS:-300}
+      TARPIT_ENABLED: ${TARPIT_ENABLED:-true}
+      TARPIT_BASE_DELAY_SECONDS: ${TARPIT_BASE_DELAY_SECONDS:-0.25}
+      TARPIT_STEP_SECONDS: ${TARPIT_STEP_SECONDS:-0.35}
+      TARPIT_MAX_DELAY_SECONDS: ${TARPIT_MAX_DELAY_SECONDS:-5.0}
+
+      # --- Alertas SOC & Resposta Ativa SOAR/WAF ---
+      ALERTS_ENABLED: ${ALERTS_ENABLED:-true}
+      ALERT_MIN_SEVERITY: ${ALERT_MIN_SEVERITY:-HIGH}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SOAR_ENABLED: ${SOAR_ENABLED:-true}
+      # Inicie com SOAR_DRY_RUN=true na Semana 1; mude para false após validar falsos positivos
+      SOAR_DRY_RUN: ${SOAR_DRY_RUN:-true}
+      SOAR_TRIGGER_EVENTS: ${SOAR_TRIGGER_EVENTS:-CANARY_TRIGGERED}
+      SOAR_WEBHOOK_URL: ${SOAR_WEBHOOK_URL:-}
+      SOAR_AUTH_HEADER: ${SOAR_AUTH_HEADER:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+      FORENSICS_LOG_PATH: /app/logs/forensics.jsonl
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  redis_pilot_data:

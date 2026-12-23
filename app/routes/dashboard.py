@@ -33,6 +33,11 @@ async def dashboard_view(request: Request):
 
     token = extract_token_from_request(request)
     payload = decode_access_token(token, settings)
+    proxy = request.app.state.proxy
+
+    if proxy.enabled and not (payload and payload.get("universe") == "mirror"):
+        return await proxy.forward(request)
+
     if payload is None:
         return RedirectResponse(url="/login", status_code=302)
 

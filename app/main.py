@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 
@@ -16,7 +16,9 @@ from app.config import Settings, load_settings
 from app.deception import DeceptionEngine
 from app.detector import AnomalyDetector
 from app.forensics import ForensicsLogger
+from app.proxy import UpstreamProxy
 from app.routes import blueteam, canary, dashboard, login, traps
+from app.soar import SoarResponder
 from app.state import StateStore, build_state_store
 from app.tarpit import apply_tarpit
 
@@ -63,11 +65,19 @@ def create_app(
     settings: Settings | None = None,
     state_store: StateStore | None = None,
     alert_dispatcher: AlertDispatcher | None = None,
+    upstream_proxy: UpstreamProxy | None = None,
+    soar_responder: SoarResponder | None = None,
 ) -> FastAPI:
     """Build and configure a Schrödinger-Auth FastAPI application instance."""
     resolved_settings = settings or load_settings()
     resolved_store = state_store or build_state_store(resolved_settings)
     resolved_alerts = alert_dispatcher or AlertDispatcher(settings=resolved_settings)
+    resolved_proxy = upstream_proxy or UpstreamProxy(settings=resolved_settings)
+    resolved_soar = soar_responder or SoarResponder(settings=resolved_settings)
+
+    def _on_forensic_event(record: dict) -> None:
+        resolved_alerts.dispatch_background(record)
+        resolved_soar.respond_background(record)
 
     application = FastAPI(
         title="Schrödinger-Auth Gateway",
@@ -80,11 +90,13 @@ def create_app(
     application.state.settings = resolved_settings
     application.state.store = resolved_store
     application.state.alerts = resolved_alerts
+    application.state.proxy = resolved_proxy
+    application.state.soar = resolved_soar
     application.state.detector = AnomalyDetector(settings=resolved_settings, store=resolved_store)
     application.state.deception = DeceptionEngine(settings=resolved_settings, store=resolved_store)
     application.state.forensics = ForensicsLogger(
         log_path=resolved_settings.forensics_log_path,
-        on_event=resolved_alerts.dispatch_background,
+        on_event=_on_forensic_event,
     )
     application.state.templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -113,7 +125,10 @@ def create_app(
         payload = {
             "status": "ok" if healthy else "degraded",
             "version": application.version,
+            "mode": "proxy" if resolved_proxy.enabled else "standalone",
             "state_backend": resolved_store.backend_name,
+            "soar_enabled": resolved_settings.soar_enabled,
+            "soar_dry_run": resolved_settings.soar_dry_run,
         }
         return JSONResponse(
             content=payload,
@@ -156,6 +171,23 @@ def create_app(
     application.include_router(canary.router)
     application.include_router(traps.router)
     application.include_router(blueteam.router)
+
+    if resolved_proxy.enabled:
+
+        @application.api_route(
+            "/{full_path:path}",
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+            include_in_schema=False,
+        )
+        async def upstream_catch_all(full_path: str, request: Request):
+            """Forward unmatched non-mirror requests to UPSTREAM_URL when proxy mode is enabled."""
+            raw_token = request.cookies.get(resolved_settings.cookie_name, "")
+            if raw_token:
+                payload = decode_access_token(raw_token, resolved_settings)
+                if payload and payload.get("universe") == "mirror":
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+            return await resolved_proxy.forward(request)
 
     return application
 

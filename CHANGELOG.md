@@ -7,6 +7,15 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- **Modo Reverse Proxy Transparente (`app/proxy.py`, `app/routes/login.py`, `app/routes/dashboard.py`, `app/main.py`):** Quando `UPSTREAM_URL` é configurado, todo tráfego legítimo (`real`) é encaminhado de forma transparente para a aplicação/API real do cliente, enquanto ataques de brute-force e scanners ofensivos são capturados silenciosamente no Universo Espelho sem tocar no upstream.
+- **Domínio Público nos Canary Tokens (`PUBLIC_BASE_URL` em `app/deception.py`):** Substituídas URLs `127.0.0.1:8000` fixas por `PUBLIC_BASE_URL` configurável em todos os artefatos isca e rotas armadilha.
+- **Resposta Ativa SOAR / Cloudflare WAF (`app/soar.py`):** Dispatcher assíncrono não-bloqueante para bloqueio automático de IP via Cloudflare Firewall IP Access Rules e/ou webhook SOAR genérico (`SOAR_WEBHOOK_URL`), com deduplicação por `(ip, event_type)`, timeouts curtos e modo seguro `SOAR_DRY_RUN=true` por padrão.
+- **Kit de Piloto Comercial de 30 Dias (`docs/PILOT_GUIDE.md`, `docker-compose.proxy.yml`):** Guia completo de implantação em 10 minutos atrás de Nginx/Cloudflare, cronograma de rollout seguro e KPIs executivos.
+- **Testes de Proxy & SOAR (`tests/test_proxy_and_soar.py`):** Cobertura completa com `httpx.MockTransport` validando encaminhamento real, isolamento de sessões `mirror`, `502 Bad Gateway`, `PUBLIC_BASE_URL`, `SOAR_DRY_RUN`, Cloudflare WAF, webhook genérico e tolerância a falhas.
+
 ## [1.0.1] - 2026-12-23
 
 ### Added
